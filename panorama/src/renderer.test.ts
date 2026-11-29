@@ -2297,6 +2297,24 @@ test('keeps a panel the game hid inline hidden after a restore', () => {
   expect(shop.attributes.get(HIDDEN_MARK)).toBe('')
 })
 
+test('gives back the Esc menu and its popups after a leave', () => {
+  // The game names no visibility for its popup manager, which draws the Esc
+  // menu's Exit Game confirm, so a cleared panel keeps what it last drew.
+  const hud = gameHud()
+  const popups = hud.add(hud.game, 'PopupManager')
+  const menu = hud.add(hud.game, 'EscapeMenu')
+  for (const panel of [popups, menu]) panel.sheet = null
+  const stock = new StockGuard(hud.game, clock())
+  stock.screen(parts('HUD_PART_ALL'))
+  expect(popups.visible).toBe(false)
+  expect(popups.attributes.get(HIDDEN_MARK)).toBe('none')
+  stock.leave()
+  for (const panel of [popups, menu]) {
+    expect(panel.style.visibility).toBeNull()
+    expect(panel.visible).toBe(true)
+  }
+})
+
 test('hides again a panel another writer showed again', () => {
   // A write that shows a hidden panel again is undone on the next tick. On
   // a named part's panel it is a script's and goes at the restore; on any

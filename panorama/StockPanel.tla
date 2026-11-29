@@ -219,6 +219,14 @@ Recorded == ~sheets /\ mark \in Inline /\ inline = "collapse" => mark = game
 \* writes it.
 Hides == [](claimed => <>(~Drawn \/ ~claimed))
 
+\* Fresh: a restore that takes the guard's collapse off a panel not drawn by
+\* sheets and leaves no inline value, as on the popup manager that draws the
+\* Esc menu's confirms, leaves it drawn as its classes say, and as the
+\* default, visible, where they name nothing.
+Fresh ==
+  [][Tick /\ ~claimed /\ ~sheets /\ inline = "collapse" /\ inline' = "none"
+      => drawn' = (named => wish)]_vars
+
 \* Returns: once nothing claims the panel, its mark goes within a tick, and
 \* with it every write of the guard's.
 Returns == [](~claimed => <>(mark = "unmarked" \/ claimed))

@@ -32,6 +32,26 @@
   {
     "name": "Clear to null alone: a panel whose sheets name no visibility keeps the guard's collapse after the restore",
     "replace": [["Through == TRUE", "Through == FALSE"]],
+    "expect": "Fresh"
+  },
+  {
+    "name": "Clear through visible off sheets only: a named part's panel whose sheets name no visibility stays collapsed after the restore",
+    "replace": [
+      [
+        "Through /\\ cleared /\\ inline' = \"none\"",
+        "Through /\\ ~BySheets /\\ cleared /\\ inline' = \"none\""
+      ]
+    ],
     "expect": "Handed"
+  },
+  {
+    "name": "Clear through visible on sheets only: a panel the whole HUD hid with no inline value, such as the popup manager, stays collapsed after the restore",
+    "replace": [
+      [
+        "Through /\\ cleared /\\ inline' = \"none\"",
+        "Through /\\ BySheets /\\ cleared /\\ inline' = \"none\""
+      ]
+    ],
+    "expect": "Fresh"
   }
 ]

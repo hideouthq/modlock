@@ -577,7 +577,8 @@ inline constexpr FrameEvent::Impl_::Impl_(
         _interactions_cached_byte_size_{0},
         controllers_{},
         tick_{::uint64_t{0u}},
-        time_seconds_{0} {}
+        time_seconds_{0},
+        budget_microseconds_{0u} {}
 
 template <typename>
 PROTOBUF_CONSTEXPR FrameEvent::FrameEvent(::_pbi::ConstantInitialized)
@@ -662,17 +663,19 @@ const ::uint32_t
         12,
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::FrameEvent, _impl_._has_bits_),
-        8, // hasbit index offset
+        9, // hasbit index offset
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::FrameEvent, _impl_.tick_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::FrameEvent, _impl_.time_seconds_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::FrameEvent, _impl_.movement_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::FrameEvent, _impl_.interactions_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::FrameEvent, _impl_.controllers_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::FrameEvent, _impl_.budget_microseconds_),
         3,
         4,
         0,
         1,
         2,
+        5,
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::CommandEvent, _impl_._has_bits_),
         5, // hasbit index offset
@@ -787,20 +790,20 @@ static const ::_pbi::MigrationSchema
         {15, sizeof(::modlock::wasm::StartEvent)},
         {24, sizeof(::modlock::wasm::StartResult)},
         {53, sizeof(::modlock::wasm::FrameEvent)},
-        {66, sizeof(::modlock::wasm::CommandEvent)},
-        {73, sizeof(::modlock::wasm::ChatEvent)},
-        {84, sizeof(::modlock::wasm::PingEvent)},
-        {95, sizeof(::modlock::wasm::PingResult)},
-        {102, sizeof(::modlock::wasm::CommandResult)},
-        {107, sizeof(::modlock::wasm::WorldEvent)},
-        {112, sizeof(::modlock::wasm::ServiceCall)},
-        {121, sizeof(::modlock::wasm::ServiceReply)},
-        {126, sizeof(::modlock::wasm::StartServiceCallRequest)},
-        {137, sizeof(::modlock::wasm::ServiceCallStarted)},
-        {142, sizeof(::modlock::wasm::ServiceRepliedEvent)},
-        {153, sizeof(::modlock::wasm::LogRequest)},
-        {158, sizeof(::modlock::wasm::ServerCommandRequest)},
-        {163, sizeof(::modlock::wasm::PrecacheOptions)},
+        {68, sizeof(::modlock::wasm::CommandEvent)},
+        {75, sizeof(::modlock::wasm::ChatEvent)},
+        {86, sizeof(::modlock::wasm::PingEvent)},
+        {97, sizeof(::modlock::wasm::PingResult)},
+        {104, sizeof(::modlock::wasm::CommandResult)},
+        {109, sizeof(::modlock::wasm::WorldEvent)},
+        {114, sizeof(::modlock::wasm::ServiceCall)},
+        {123, sizeof(::modlock::wasm::ServiceReply)},
+        {128, sizeof(::modlock::wasm::StartServiceCallRequest)},
+        {139, sizeof(::modlock::wasm::ServiceCallStarted)},
+        {144, sizeof(::modlock::wasm::ServiceRepliedEvent)},
+        {155, sizeof(::modlock::wasm::LogRequest)},
+        {160, sizeof(::modlock::wasm::ServerCommandRequest)},
+        {165, sizeof(::modlock::wasm::PrecacheOptions)},
 };
 static const ::_pb::Message* PROTOBUF_NONNULL const file_default_instances[] = {
     &::modlock::wasm::_Call_default_instance_._instance,
@@ -862,364 +865,375 @@ const char descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwa
     "s\030\005 \001(\010\022\r\n\005casts\030\006 \001(\010\022\027\n\017modifier_event"
     "s\030\007 \003(\t\022\r\n\005kills\030\010 \001(\010\022\r\n\005heals\030\t \001(\010\022\016\n"
     "\006levels\030\n \001(\010\022\016\n\006melees\030\013 \001(\010\022\017\n\007parries"
-    "\030\014 \001(\010\022\r\n\005pings\030\r \001(\010\"\351\001\n\nFrameEvent\022\014\n\004"
+    "\030\014 \001(\010\022\r\n\005pings\030\r \001(\010\"\206\002\n\nFrameEvent\022\014\n\004"
     "tick\030\001 \001(\004\022\024\n\014time_seconds\030\002 \001(\001\0227\n\010move"
     "ment\030\003 \003(\0132%.modlock.wasm.movement.Movem"
     "entSample\022<\n\014interactions\030\004 \003(\0162&.modloc"
     "k.wasm.movement.InteractionKind\022@\n\013contr"
     "ollers\030\005 \003(\0132+.modlock.wasm.controllers."
-    "PlayerControllers\",\n\014CommandEvent\022\016\n\006pla"
-    "yer\030\001 \001(\005\022\014\n\004line\030\002 \001(\t\"D\n\tChatEvent\022\016\n\006"
-    "player\030\001 \001(\005\022\014\n\004text\030\002 \001(\t\022\013\n\003all\030\003 \001(\010\022"
-    "\014\n\004lane\030\004 \001(\005\"b\n\tPingEvent\022\016\n\006player\030\001 \001"
-    "(\005\022$\n\004kind\030\002 \001(\0162\026.modlock.wasm.PingKind"
-    "\022\016\n\006option\030\003 \001(\r\022\017\n\007concept\030\004 \001(\005\"/\n\nPin"
-    "gResult\022\r\n\005block\030\001 \001(\010\022\022\n\nmute_voice\030\002 \003"
-    "(\005\" \n\rCommandResult\022\017\n\007claimed\030\001 \001(\010\"\031\n\n"
-    "WorldEvent\022\013\n\003map\030\001 \001(\t\"\?\n\013ServiceCall\022\017"
-    "\n\007service\030\001 \001(\t\022\016\n\006method\030\002 \001(\t\022\017\n\007paylo"
-    "ad\030\003 \001(\014\"\037\n\014ServiceReply\022\017\n\007payload\030\001 \001("
-    "\014\"i\n\027StartServiceCallRequest\022\017\n\007service\030"
-    "\001 \001(\t\022\016\n\006method\030\002 \001(\t\022\017\n\007payload\030\003 \001(\014\022\034"
-    "\n\024timeout_milliseconds\030\004 \001(\r\"\"\n\022ServiceC"
-    "allStarted\022\014\n\004call\030\001 \001(\004\"r\n\023ServiceRepli"
-    "edEvent\022\014\n\004call\030\001 \001(\004\022\017\n\007payload\030\002 \001(\014\022-"
-    "\n\007failure\030\003 \001(\0162\034.modlock.wasm.ServiceFa"
-    "ilure\022\r\n\005error\030\004 \001(\t\"\035\n\nLogRequest\022\017\n\007me"
-    "ssage\030\001 \001(\t\"\'\n\024ServerCommandRequest\022\017\n\007c"
-    "ommand\030\001 \001(\t\"4\n\017PrecacheOptions\022\016\n\006heroe"
-    "s\030\001 \003(\t\022\021\n\tresources\030\002 \003(\t*g\n\010PingKind\022\021"
-    "\n\rPING_KIND_MAP\020\000\022\023\n\017PING_KIND_WHEEL\020\001\022\034"
-    "\n\030PING_KIND_QUICK_RESPONSE\020\002\022\025\n\021PING_KIN"
-    "D_ABILITY\020\003*\205\001\n\016ServiceFailure\022\030\n\024SERVIC"
-    "E_FAILURE_NONE\020\000\022\033\n\027SERVICE_FAILURE_REFU"
-    "SED\020\001\022\033\n\027SERVICE_FAILURE_TIMEOUT\020\002\022\037\n\033SE"
-    "RVICE_FAILURE_UNAVAILABLE\020\0032\307T\n\004Host\022b\n\023"
-    "ReadDefinitionField\022$.modlock.wasm.Defin"
-    "itionFieldOptions\032%.modlock.wasm.Definit"
-    "ionFieldResponse\0224\n\003Log\022\030.modlock.wasm.L"
-    "ogRequest\032\023.modlock.wasm.Empty\022H\n\rServer"
-    "Command\022\".modlock.wasm.ServerCommandRequ"
-    "est\032\023.modlock.wasm.Empty\022>\n\004Chat\022!.modlo"
-    "ck.wasm.effects.ChatRequest\032\023.modlock.wa"
-    "sm.Empty\022J\n\nCenterText\022\'.modlock.wasm.ef"
-    "fects.CenterTextRequest\032\023.modlock.wasm.E"
-    "mpty\022F\n\010Announce\022%.modlock.wasm.effects."
-    "AnnounceRequest\032\023.modlock.wasm.Empty\022>\n\010"
-    "Precache\022\035.modlock.wasm.PrecacheOptions\032"
-    "\023.modlock.wasm.Empty\022J\n\007Players\022\023.modloc"
-    "k.wasm.Empty\032%.modlock.wasm.players.Play"
-    "ersResponse\"\003\220\002\001\022T\n\004Pawn\022#.modlock.wasm."
-    "players.PlayerRequest\032\".modlock.wasm.pla"
-    "yers.PawnResponse\"\003\220\002\001\022F\n\005Pawns\022\023.modloc"
-    "k.wasm.Empty\032#.modlock.wasm.players.Pawn"
-    "sResponse\"\003\220\002\001\022i\n\rPlayerSetting\022+.modloc"
-    "k.wasm.settings.PlayerSettingRequest\032&.m"
-    "odlock.wasm.settings.SettingResponse\"\003\220\002"
-    "\001\022W\n\020SetPlayerSetting\022..modlock.wasm.set"
-    "tings.SetPlayerSettingRequest\032\023.modlock."
-    "wasm.Empty\022H\n\tAddMetric\022&.modlock.wasm.m"
-    "etrics.AddMetricRequest\032\023.modlock.wasm.E"
-    "mpty\022N\n\010ReadFile\022\035.modlock.wasm.ReadFile"
-    "Request\032\036.modlock.wasm.ReadFileResponse\""
-    "\003\220\002\001\022X\n\rReadFileBytes\022\035.modlock.wasm.Rea"
-    "dFileRequest\032#.modlock.wasm.ReadFileByte"
-    "sResponse\"\003\220\002\001\022@\n\tWriteFile\022\036.modlock.wa"
-    "sm.WriteFileRequest\032\023.modlock.wasm.Empty"
-    "\022L\n\nHoldReload\022).modlock.wasm.abilities."
-    "HoldReloadRequest\032\023.modlock.wasm.Empty\022<"
-    "\n\007Handoff\022\034.modlock.wasm.HandoffRequest\032"
-    "\023.modlock.wasm.Empty\022F\n\tHandedOff\022\023.modl"
-    "ock.wasm.Empty\032\037.modlock.wasm.HandedOffR"
-    "esponse\"\003\220\002\001\022H\n\rPlayerHandoff\022\".modlock."
-    "wasm.HandoffPlayerRequest\032\023.modlock.wasm"
-    ".Empty\022\\\n\017PlayerHandedOff\022#.modlock.wasm"
-    ".players.PlayerRequest\032\037.modlock.wasm.Ha"
-    "ndedOffResponse\"\003\220\002\001\022Y\n\nSelectHero\022\'.mod"
-    "lock.wasm.players.SelectHeroRequest\032\".mo"
-    "dlock.wasm.players.HeroResponse\022D\n\010Spect"
-    "ate\022#.modlock.wasm.players.PlayerRequest"
-    "\032\023.modlock.wasm.Empty\022@\n\005Watch\022\".modlock"
-    ".wasm.players.WatchRequest\032\023.modlock.was"
-    "m.Empty\022J\n\nFreeCamera\022\'.modlock.wasm.pla"
-    "yers.FreeCameraRequest\032\023.modlock.wasm.Em"
-    "pty\022F\n\nMoveCamera\022#.modlock.wasm.players"
-    ".CameraOptions\032\023.modlock.wasm.Empty\022L\n\013C"
-    "learCamera\022(.modlock.wasm.players.ClearC"
-    "ameraRequest\032\023.modlock.wasm.Empty\022C\n\007Unw"
-    "atch\022#.modlock.wasm.players.PlayerReques"
-    "t\032\023.modlock.wasm.Empty\022C\n\007Respawn\022#.modl"
+    "PlayerControllers\022\033\n\023budget_microseconds"
+    "\030\006 \001(\r\",\n\014CommandEvent\022\016\n\006player\030\001 \001(\005\022\014"
+    "\n\004line\030\002 \001(\t\"D\n\tChatEvent\022\016\n\006player\030\001 \001("
+    "\005\022\014\n\004text\030\002 \001(\t\022\013\n\003all\030\003 \001(\010\022\014\n\004lane\030\004 \001"
+    "(\005\"b\n\tPingEvent\022\016\n\006player\030\001 \001(\005\022$\n\004kind\030"
+    "\002 \001(\0162\026.modlock.wasm.PingKind\022\016\n\006option\030"
+    "\003 \001(\r\022\017\n\007concept\030\004 \001(\005\"/\n\nPingResult\022\r\n\005"
+    "block\030\001 \001(\010\022\022\n\nmute_voice\030\002 \003(\005\" \n\rComma"
+    "ndResult\022\017\n\007claimed\030\001 \001(\010\"\031\n\nWorldEvent\022"
+    "\013\n\003map\030\001 \001(\t\"\?\n\013ServiceCall\022\017\n\007service\030\001"
+    " \001(\t\022\016\n\006method\030\002 \001(\t\022\017\n\007payload\030\003 \001(\014\"\037\n"
+    "\014ServiceReply\022\017\n\007payload\030\001 \001(\014\"i\n\027StartS"
+    "erviceCallRequest\022\017\n\007service\030\001 \001(\t\022\016\n\006me"
+    "thod\030\002 \001(\t\022\017\n\007payload\030\003 \001(\014\022\034\n\024timeout_m"
+    "illiseconds\030\004 \001(\r\"\"\n\022ServiceCallStarted\022"
+    "\014\n\004call\030\001 \001(\004\"r\n\023ServiceRepliedEvent\022\014\n\004"
+    "call\030\001 \001(\004\022\017\n\007payload\030\002 \001(\014\022-\n\007failure\030\003"
+    " \001(\0162\034.modlock.wasm.ServiceFailure\022\r\n\005er"
+    "ror\030\004 \001(\t\"\035\n\nLogRequest\022\017\n\007message\030\001 \001(\t"
+    "\"\'\n\024ServerCommandRequest\022\017\n\007command\030\001 \001("
+    "\t\"4\n\017PrecacheOptions\022\016\n\006heroes\030\001 \003(\t\022\021\n\t"
+    "resources\030\002 \003(\t*g\n\010PingKind\022\021\n\rPING_KIND"
+    "_MAP\020\000\022\023\n\017PING_KIND_WHEEL\020\001\022\034\n\030PING_KIND"
+    "_QUICK_RESPONSE\020\002\022\025\n\021PING_KIND_ABILITY\020\003"
+    "*\205\001\n\016ServiceFailure\022\030\n\024SERVICE_FAILURE_N"
+    "ONE\020\000\022\033\n\027SERVICE_FAILURE_REFUSED\020\001\022\033\n\027SE"
+    "RVICE_FAILURE_TIMEOUT\020\002\022\037\n\033SERVICE_FAILU"
+    "RE_UNAVAILABLE\020\0032\217U\n\004Host\022b\n\023ReadDefinit"
+    "ionField\022$.modlock.wasm.DefinitionFieldO"
+    "ptions\032%.modlock.wasm.DefinitionFieldRes"
+    "ponse\0224\n\003Log\022\030.modlock.wasm.LogRequest\032\023"
+    ".modlock.wasm.Empty\022H\n\rServerCommand\022\".m"
+    "odlock.wasm.ServerCommandRequest\032\023.modlo"
+    "ck.wasm.Empty\022>\n\004Chat\022!.modlock.wasm.eff"
+    "ects.ChatRequest\032\023.modlock.wasm.Empty\022J\n"
+    "\nCenterText\022\'.modlock.wasm.effects.Cente"
+    "rTextRequest\032\023.modlock.wasm.Empty\022F\n\010Ann"
+    "ounce\022%.modlock.wasm.effects.AnnounceReq"
+    "uest\032\023.modlock.wasm.Empty\022>\n\010Precache\022\035."
+    "modlock.wasm.PrecacheOptions\032\023.modlock.w"
+    "asm.Empty\022J\n\007Players\022\023.modlock.wasm.Empt"
+    "y\032%.modlock.wasm.players.PlayersResponse"
+    "\"\003\220\002\001\022T\n\004Pawn\022#.modlock.wasm.players.Pla"
+    "yerRequest\032\".modlock.wasm.players.PawnRe"
+    "sponse\"\003\220\002\001\022F\n\005Pawns\022\023.modlock.wasm.Empt"
+    "y\032#.modlock.wasm.players.PawnsResponse\"\003"
+    "\220\002\001\022i\n\rPlayerSetting\022+.modlock.wasm.sett"
+    "ings.PlayerSettingRequest\032&.modlock.wasm"
+    ".settings.SettingResponse\"\003\220\002\001\022W\n\020SetPla"
+    "yerSetting\022..modlock.wasm.settings.SetPl"
+    "ayerSettingRequest\032\023.modlock.wasm.Empty\022"
+    "H\n\tAddMetric\022&.modlock.wasm.metrics.AddM"
+    "etricRequest\032\023.modlock.wasm.Empty\022N\n\010Rea"
+    "dFile\022\035.modlock.wasm.ReadFileRequest\032\036.m"
+    "odlock.wasm.ReadFileResponse\"\003\220\002\001\022X\n\rRea"
+    "dFileBytes\022\035.modlock.wasm.ReadFileReques"
+    "t\032#.modlock.wasm.ReadFileBytesResponse\"\003"
+    "\220\002\001\022@\n\tWriteFile\022\036.modlock.wasm.WriteFil"
+    "eRequest\032\023.modlock.wasm.Empty\022L\n\nHoldRel"
+    "oad\022).modlock.wasm.abilities.HoldReloadR"
+    "equest\032\023.modlock.wasm.Empty\022<\n\007Handoff\022\034"
+    ".modlock.wasm.HandoffRequest\032\023.modlock.w"
+    "asm.Empty\022F\n\tHandedOff\022\023.modlock.wasm.Em"
+    "pty\032\037.modlock.wasm.HandedOffResponse\"\003\220\002"
+    "\001\022H\n\rPlayerHandoff\022\".modlock.wasm.Handof"
+    "fPlayerRequest\032\023.modlock.wasm.Empty\022\\\n\017P"
+    "layerHandedOff\022#.modlock.wasm.players.Pl"
+    "ayerRequest\032\037.modlock.wasm.HandedOffResp"
+    "onse\"\003\220\002\001\022Y\n\nSelectHero\022\'.modlock.wasm.p"
+    "layers.SelectHeroRequest\032\".modlock.wasm."
+    "players.HeroResponse\022D\n\010Spectate\022#.modlo"
+    "ck.wasm.players.PlayerRequest\032\023.modlock."
+    "wasm.Empty\022@\n\005Watch\022\".modlock.wasm.playe"
+    "rs.WatchRequest\032\023.modlock.wasm.Empty\022J\n\n"
+    "FreeCamera\022\'.modlock.wasm.players.FreeCa"
+    "meraRequest\032\023.modlock.wasm.Empty\022F\n\nMove"
+    "Camera\022#.modlock.wasm.players.CameraOpti"
+    "ons\032\023.modlock.wasm.Empty\022L\n\013ClearCamera\022"
+    "(.modlock.wasm.players.ClearCameraReques"
+    "t\032\023.modlock.wasm.Empty\022C\n\007Unwatch\022#.modl"
     "ock.wasm.players.PlayerRequest\032\023.modlock"
-    ".wasm.Empty\022J\n\nChangeTeam\022\'.modlock.wasm"
-    ".players.ChangeTeamRequest\032\023.modlock.was"
-    "m.Empty\022F\n\nClearItems\022#.modlock.wasm.pla"
-    "yers.PlayerRequest\032\023.modlock.wasm.Empty\022"
-    "B\n\006Freeze\022#.modlock.wasm.players.FreezeR"
-    "equest\032\023.modlock.wasm.Empty\022J\n\016RestoreSt"
-    "amina\022#.modlock.wasm.players.PlayerReque"
-    "st\032\023.modlock.wasm.Empty\022J\n\nSetStamina\022\'."
-    "modlock.wasm.players.SetStaminaRequest\032\023"
-    ".modlock.wasm.Empty\022T\n\016RefreshAbility\022-."
-    "modlock.wasm.abilities.RefreshAbilityReq"
-    "uest\032\023.modlock.wasm.Empty\022`\n\tAbilities\022#"
-    ".modlock.wasm.players.PlayerRequest\032).mo"
-    "dlock.wasm.abilities.AbilitiesResponse\"\003"
-    "\220\002\001\022I\n\nSetAbility\022&.modlock.wasm.abiliti"
-    "es.AbilityOptions\032\023.modlock.wasm.Empty\022H"
-    "\n\010GiveItem\022\'.modlock.wasm.abilities.Give"
-    "ItemRequest\032\023.modlock.wasm.Empty\022F\n\007BuyI"
-    "tem\022&.modlock.wasm.abilities.BuyItemRequ"
-    "est\032\023.modlock.wasm.Empty\022P\n\014TrainAbility"
-    "\022+.modlock.wasm.abilities.TrainAbilityRe"
-    "quest\032\023.modlock.wasm.Empty\022e\n\tHeroBuild\022"
-    "(.modlock.wasm.abilities.HeroBuildReques"
-    "t\032).modlock.wasm.abilities.HeroBuildResp"
-    "onse\"\003\220\002\001\022T\n\016ReplaceAbility\022-.modlock.wa"
-    "sm.abilities.ReplaceAbilityRequest\032\023.mod"
-    "lock.wasm.Empty\022P\n\014HoldModifier\022+.modloc"
-    "k.wasm.abilities.HoldModifierRequest\032\023.m"
-    "odlock.wasm.Empty\022P\n\014GiveModifier\022+.modl"
-    "ock.wasm.abilities.GiveModifierRequest\032\023"
-    ".modlock.wasm.Empty\022G\n\010Teleport\022&.modloc"
-    "k.wasm.movement.TeleportRequest\032\023.modloc"
-    "k.wasm.Empty\022E\n\007Zipline\022%.modlock.wasm.m"
-    "ovement.ZiplineRequest\032\023.modlock.wasm.Em"
-    "pty\022K\n\nMovePlayer\022(.modlock.wasm.movemen"
-    "t.MovePlayerRequest\032\023.modlock.wasm.Empty"
-    "\022A\n\005Steer\022#.modlock.wasm.movement.SteerR"
-    "equest\032\023.modlock.wasm.Empty\022A\n\005Drive\022#.m"
-    "odlock.wasm.movement.DriveRequest\032\023.modl"
-    "ock.wasm.Empty\022L\n\013AdjustSouls\022(.modlock."
-    "wasm.players.AdjustSoulsRequest\032\023.modloc"
-    "k.wasm.Empty\022\\\n\023AdjustAbilityPoints\0220.mo"
-    "dlock.wasm.players.AdjustAbilityPointsRe"
-    "quest\032\023.modlock.wasm.Empty\022P\n\rStartingSo"
-    "uls\022*.modlock.wasm.players.StartingSouls"
-    "Request\032\023.modlock.wasm.Empty\022H\n\tResetHer"
-    "o\022&.modlock.wasm.players.ResetHeroReques"
-    "t\032\023.modlock.wasm.Empty\022>\n\004Heal\022!.modlock"
-    ".wasm.players.HealRequest\032\023.modlock.wasm"
-    ".Empty\022P\n\005Sound\022\".modlock.wasm.effects.S"
-    "oundRequest\032#.modlock.wasm.effects.Sound"
-    "Response\022L\n\013RestoreHero\022(.modlock.wasm.p"
-    "layers.RestoreHeroRequest\032\023.modlock.wasm"
-    ".Empty\022N\n\014ScreenEffect\022).modlock.wasm.ef"
-    "fects.ScreenEffectRequest\032\023.modlock.wasm"
-    ".Empty\022X\n\021ClearScreenEffect\022..modlock.wa"
-    "sm.effects.ClearScreenEffectRequest\032\023.mo"
-    "dlock.wasm.Empty\022N\n\014SilenceVoice\022).modlo"
-    "ck.wasm.effects.SilenceVoiceRequest\032\023.mo"
-    "dlock.wasm.Empty\022Z\n\022SilencePlayerVoice\022/"
-    ".modlock.wasm.effects.SilencePlayerVoice"
-    "Request\032\023.modlock.wasm.Empty\022[\n\tReadFiel"
-    "d\022%.modlock.wasm.fields.ReadFieldRequest"
-    "\032\".modlock.wasm.fields.FieldResponse\"\003\220\002"
-    "\001\022k\n\021ReadModifierField\022-.modlock.wasm.fi"
-    "elds.ReadModifierFieldRequest\032\".modlock."
-    "wasm.fields.FieldResponse\"\003\220\002\001\022I\n\nWriteF"
-    "ield\022&.modlock.wasm.fields.WriteFieldReq"
-    "uest\032\023.modlock.wasm.Empty\022c\n\rReadFieldLi"
-    "st\022%.modlock.wasm.fields.ReadFieldReques"
-    "t\032&.modlock.wasm.fields.FieldListRespons"
-    "e\"\003\220\002\001\022Q\n\016WriteFieldList\022*.modlock.wasm."
-    "fields.WriteFieldListRequest\032\023.modlock.w"
-    "asm.Empty\022d\n\013EntityClass\022$.modlock.wasm."
-    "entities.EntityRequest\032*.modlock.wasm.en"
-    "tities.EntityClassResponse\"\003\220\002\001\022b\n\nEntit"
-    "yName\022$.modlock.wasm.entities.EntityRequ"
-    "est\032).modlock.wasm.entities.EntityNameRe"
-    "sponse\"\003\220\002\001\022j\n\016EntityPosition\022$.modlock."
-    "wasm.entities.EntityRequest\032-.modlock.wa"
-    "sm.entities.EntityPositionResponse\"\003\220\002\001\022"
-    "j\n\rModifierState\022,.modlock.wasm.abilitie"
-    "s.ModifierStateRequest\032&.modlock.wasm.ab"
-    "ilities.ActiveResponse\"\003\220\002\001\022a\n\tModifiers"
-    "\022$.modlock.wasm.entities.EntityRequest\032)"
-    ".modlock.wasm.abilities.ModifiersRespons"
-    "e\"\003\220\002\001\022Z\n\021HoldModifierState\0220.modlock.wa"
-    "sm.abilities.HoldModifierStateRequest\032\023."
-    "modlock.wasm.Empty\022H\n\rSetFreeForAll\022\".mo"
-    "dlock.wasm.SetFreeForAllRequest\032\023.modloc"
-    "k.wasm.Empty\022J\n\016SetTeamSeating\022#.modlock"
-    ".wasm.SetTeamSeatingRequest\032\023.modlock.wa"
-    "sm.Empty\022W\n\013CreateModel\022\".modlock.wasm.o"
-    "bjects.ModelOptions\032$.modlock.wasm.objec"
-    "ts.ObjectResponse\022U\n\nCreateText\022!.modloc"
-    "k.wasm.objects.TextOptions\032$.modlock.was"
-    "m.objects.ObjectResponse\022]\n\016CreatePartic"
-    "le\022%.modlock.wasm.objects.ParticleOption"
-    "s\032$.modlock.wasm.objects.ObjectResponse\022"
-    "S\n\tCreateFog\022 .modlock.wasm.objects.FogO"
-    "ptions\032$.modlock.wasm.objects.ObjectResp"
-    "onse\022J\n\nMoveObject\022\'.modlock.wasm.object"
-    "s.MoveObjectRequest\032\023.modlock.wasm.Empty"
-    "\022D\n\007SetText\022$.modlock.wasm.objects.SetTe"
-    "xtRequest\032\023.modlock.wasm.Empty\022T\n\017SetObj"
-    "ectHidden\022,.modlock.wasm.objects.SetObje"
-    "ctHiddenRequest\032\023.modlock.wasm.Empty\022V\n\020"
-    "ShowObjectOnlyTo\022-.modlock.wasm.objects."
-    "ShowObjectOnlyToRequest\032\023.modlock.wasm.E"
-    "mpty\022K\n\017ShowObjectToAll\022#.modlock.wasm.o"
-    "bjects.ObjectRequest\032\023.modlock.wasm.Empt"
-    "y\022H\n\014RemoveObject\022#.modlock.wasm.objects"
-    ".ObjectRequest\032\023.modlock.wasm.Empty\022_\n\014O"
-    "bjectEntity\022#.modlock.wasm.objects.Objec"
-    "tRequest\032%.modlock.wasm.entities.EntityR"
-    "esponse\"\003\220\002\001\022M\n\006AddBot\022 .modlock.wasm.pl"
-    "ayers.BotOptions\032!.modlock.wasm.players."
-    "BotResponse\022E\n\tRemoveBot\022#.modlock.wasm."
-    "players.PlayerRequest\032\023.modlock.wasm.Emp"
-    "ty\022=\n\nBlockInput\022\032.modlock.wasm.InputReq"
-    "uest\032\023.modlock.wasm.Empty\022I\n\020BlockPlayer"
-    "Input\022 .modlock.wasm.PlayerInputRequest\032"
-    "\023.modlock.wasm.Empty\022>\n\005Press\022 .modlock."
-    "wasm.PlayerInputRequest\032\023.modlock.wasm.E"
-    "mpty\022D\n\013CancelPress\022 .modlock.wasm.Playe"
-    "rInputRequest\032\023.modlock.wasm.Empty\022=\n\nWa"
-    "tchInput\022\032.modlock.wasm.InputRequest\032\023.m"
-    "odlock.wasm.Empty\022B\n\nRemapInput\022\037.modloc"
-    "k.wasm.RemapInputRequest\032\023.modlock.wasm."
-    "Empty\0225\n\002Ui\022\032.modlock.wasm.ui.UiRequest\032"
-    "\023.modlock.wasm.Empty\022D\n\013CallService\022\031.mo"
-    "dlock.wasm.ServiceCall\032\032.modlock.wasm.Se"
-    "rviceReply\022[\n\020StartServiceCall\022%.modlock"
-    ".wasm.StartServiceCallRequest\032 .modlock."
-    "wasm.ServiceCallStarted\022[\n\014CreateEntity\022"
-    "$.modlock.wasm.entities.EntityOptions\032%."
-    "modlock.wasm.entities.EntityResponse\022Z\n\t"
-    "FireInput\022\'.modlock.wasm.entities.FireIn"
-    "putRequest\032$.modlock.wasm.entities.Alive"
-    "Response\022Z\n\014RemoveEntity\022$.modlock.wasm."
-    "entities.EntityRequest\032$.modlock.wasm.en"
-    "tities.AliveResponse\022W\n\020ShowEntityOnlyTo"
-    "\022..modlock.wasm.entities.ShowEntityOnlyT"
-    "oRequest\032\023.modlock.wasm.Empty\022L\n\017ShowEnt"
-    "ityToAll\022$.modlock.wasm.entities.EntityR"
-    "equest\032\023.modlock.wasm.Empty\022I\n\010SpawnNpc\022"
-    "\035.modlock.wasm.npcs.NpcOptions\032\036.modlock"
-    ".wasm.npcs.NpcResponse\022R\n\007ReadNpc\022\035.modl"
-    "ock.wasm.npcs.NpcRequest\032#.modlock.wasm."
-    "npcs.NpcStateResponse\"\003\220\002\001\022R\n\007MoveNpc\022!."
-    "modlock.wasm.npcs.MoveNpcRequest\032$.modlo"
-    "ck.wasm.entities.AliveResponse\022\\\n\014SetNpc"
-    "Health\022&.modlock.wasm.npcs.SetNpcHealthR"
-    "equest\032$.modlock.wasm.entities.AliveResp"
-    "onse\022P\n\tRemoveNpc\022\035.modlock.wasm.npcs.Np"
-    "cRequest\032$.modlock.wasm.entities.AliveRe"
-    "sponse\022a\n\014CreatePickup\022*.modlock.wasm.en"
-    "tities.CreatePickupRequest\032%.modlock.was"
-    "m.entities.PickupResponse\022`\n\rPickupPrese"
-    "nt\022$.modlock.wasm.entities.PickupRequest"
-    "\032$.modlock.wasm.entities.AliveResponse\"\003"
-    "\220\002\001\022Z\n\014RemovePickup\022$.modlock.wasm.entit"
-    "ies.PickupRequest\032$.modlock.wasm.entitie"
-    "s.AliveResponse\022h\n\014FindEntities\022*.modloc"
-    "k.wasm.entities.FindEntitiesRequest\032\'.mo"
-    "dlock.wasm.entities.EntitiesResponse\"\003\220\002"
-    "\001\022t\n\022FindEntitiesByName\0220.modlock.wasm.e"
-    "ntities.FindEntitiesByNameRequest\032\'.modl"
-    "ock.wasm.entities.EntitiesResponse\"\003\220\002\001\022"
-    "d\n\016RemoveEntities\022,.modlock.wasm.entitie"
-    "s.RemoveEntitiesRequest\032$.modlock.wasm.e"
-    "ntities.CountResponse\0224\n\010ClearMap\022\023.modl"
-    "ock.wasm.Empty\032\023.modlock.wasm.Empty\022>\n\006D"
-    "amage\022\037.modlock.wasm.combat.HitOptions\032\023"
-    ".modlock.wasm.Empty\022C\n\nKillEntity\022 .modl"
-    "ock.wasm.combat.KillOptions\032\023.modlock.wa"
-    "sm.Empty\022S\n\005Trace\022!.modlock.wasm.combat."
-    "TraceOptions\032\".modlock.wasm.combat.Trace"
-    "Response\"\003\220\002\001\022I\n\013RestoreNpcs\022%.modlock.w"
-    "asm.npcs.RestoreNpcsRequest\032\023.modlock.wa"
-    "sm.Empty\0228\n\005Pause\022\032.modlock.wasm.PauseRe"
-    "quest\032\023.modlock.wasm.Empty\022H\n\nMatchClock"
-    "\022\023.modlock.wasm.Empty\032 .modlock.wasm.Mat"
-    "chClockResponse\"\003\220\002\001\022J\n\016HoldMatchClock\022#"
-    ".modlock.wasm.HoldMatchClockRequest\032\023.mo"
-    "dlock.wasm.Empty\022<\n\004Rift\022\023.modlock.wasm."
-    "Empty\032\032.modlock.wasm.RiftResponse\"\003\220\002\001\022@"
-    "\n\tStartRift\022\036.modlock.wasm.StartRiftRequ"
-    "est\032\023.modlock.wasm.Empty\022K\n\nMoveEntity\022("
-    ".modlock.wasm.entities.MoveEntityRequest"
-    "\032\023.modlock.wasm.Empty\022K\n\nPushEntity\022(.mo"
-    "dlock.wasm.entities.PushEntityRequest\032\023."
-    "modlock.wasm.Empty\022X\n\tEmitSound\022&.modloc"
-    "k.wasm.effects.EmitSoundRequest\032#.modloc"
-    "k.wasm.effects.SoundResponse\022L\n\013AdjustSo"
-    "und\022(.modlock.wasm.effects.AdjustSoundRe"
-    "quest\032\023.modlock.wasm.Empty\022H\n\tStopSound\022"
-    "&.modlock.wasm.effects.StopSoundRequest\032"
-    "\023.modlock.wasm.Empty\022@\n\004Kill\022#.modlock.w"
-    "asm.players.PlayerRequest\032\023.modlock.wasm"
-    ".Empty\022M\n\013SetVelocity\022).modlock.wasm.mov"
-    "ement.SetVelocityRequest\032\023.modlock.wasm."
-    "Empty\022R\n\007Buttons\022#.modlock.wasm.players."
-    "PlayerRequest\032\035.modlock.wasm.ButtonsResp"
-    "onse\"\003\220\002\001\022Q\n\rWatchMovement\022+.modlock.was"
-    "m.movement.WatchMovementRequest\032\023.modloc"
-    "k.wasm.Empty\022Z\n\020WatchControllers\0221.modlo"
-    "ck.wasm.controllers.WatchControllersRequ"
-    "est\032\023.modlock.wasm.Empty\022O\n\020WatchProject"
-    "iles\022&.modlock.wasm.combat.ProjectileOpt"
-    "ions\032\023.modlock.wasm.Empty\022\\\n\022HoldEntityM"
-    "odifier\0221.modlock.wasm.abilities.HoldEnt"
-    "ityModifierRequest\032\023.modlock.wasm.Empty\022"
-    "\\\n\022GiveEntityModifier\0221.modlock.wasm.abi"
-    "lities.GiveEntityModifierRequest\032\023.modlo"
-    "ck.wasm.Empty2\312\020\n\003Mod\022<\n\005Start\022\030.modlock"
-    ".wasm.StartEvent\032\031.modlock.wasm.StartRes"
-    "ult\0226\n\005Frame\022\030.modlock.wasm.FrameEvent\032\023"
-    ".modlock.wasm.Empty\022B\n\007Command\022\032.modlock"
-    ".wasm.CommandEvent\032\033.modlock.wasm.Comman"
-    "dResult\0224\n\004Chat\022\027.modlock.wasm.ChatEvent"
-    "\032\023.modlock.wasm.Empty\0229\n\004Ping\022\027.modlock."
-    "wasm.PingEvent\032\030.modlock.wasm.PingResult"
-    "\0226\n\005World\022\030.modlock.wasm.WorldEvent\032\023.mo"
-    "dlock.wasm.Empty\022=\n\007UiPress\022\035.modlock.wa"
-    "sm.ui.UiPressEvent\032\023.modlock.wasm.Empty\022"
-    "=\n\007UiInput\022\035.modlock.wasm.ui.UiInputEven"
-    "t\032\023.modlock.wasm.Empty\022>\n\005Serve\022\031.modloc"
-    "k.wasm.ServiceCall\032\032.modlock.wasm.Servic"
-    "eReply\022H\n\016ServiceReplied\022!.modlock.wasm."
-    "ServiceRepliedEvent\032\023.modlock.wasm.Empty"
-    "\022M\n\006Damage\022 .modlock.wasm.combat.DamageE"
-    "vent\032!.modlock.wasm.combat.DamageResult\022"
-    "A\n\007Damaged\022!.modlock.wasm.combat.Damaged"
-    "Event\032\023.modlock.wasm.Empty\022=\n\006Killed\022\036.m"
-    "odlock.wasm.combat.KillEvent\032\023.modlock.w"
-    "asm.Empty\022L\n\013AbilityCast\022(.modlock.wasm."
-    "abilities.AbilityCastEvent\032\023.modlock.was"
-    "m.Empty\022M\n\rModifierFired\022\'.modlock.wasm."
-    "combat.ModifierFiredEvent\032\023.modlock.wasm"
-    ".Empty\022=\n\006Healed\022\036.modlock.wasm.combat.H"
-    "ealEvent\032\023.modlock.wasm.Empty\022D\n\014LevelCh"
-    "anged\022\037.modlock.wasm.combat.LevelEvent\032\023"
-    ".modlock.wasm.Empty\022=\n\005Melee\022\037.modlock.w"
-    "asm.combat.MeleeEvent\032\023.modlock.wasm.Emp"
-    "ty\022\?\n\007Parried\022\037.modlock.wasm.combat.Parr"
-    "yEvent\032\023.modlock.wasm.Empty\0226\n\005Input\022\030.m"
-    "odlock.wasm.InputEvent\032\023.modlock.wasm.Em"
-    "pty\022D\n\010Restored\022#.modlock.wasm.players.R"
-    "estoredEvent\032\023.modlock.wasm.Empty\022I\n\014Npc"
-    "sRestored\022$.modlock.wasm.npcs.NpcsRestor"
-    "edEvent\032\023.modlock.wasm.Empty\022\?\n\006Launch\022 "
-    ".modlock.wasm.combat.LaunchEvent\032\023.modlo"
-    "ck.wasm.Empty\022\?\n\006Impact\022 .modlock.wasm.c"
-    "ombat.ImpactEvent\032\023.modlock.wasm.Empty\022A"
-    "\n\006Landed\022\".modlock.wasm.movement.LandedE"
-    "vent\032\023.modlock.wasm.Empty\022Q\n\016SettingChan"
-    "ged\022*.modlock.wasm.settings.SettingChang"
-    "edEvent\032\023.modlock.wasm.Empty\022L\n\014PlayerJo"
-    "ined\022\'.modlock.wasm.players.PlayerJoined"
-    "Event\032\023.modlock.wasm.Empty\022H\n\nPlayerAway"
-    "\022%.modlock.wasm.players.PlayerAwayEvent\032"
-    "\023.modlock.wasm.Empty\022P\n\016PlayerReturned\022)"
-    ".modlock.wasm.players.PlayerReturnedEven"
-    "t\032\023.modlock.wasm.Empty\022H\n\nPlayerLeft\022%.m"
-    "odlock.wasm.players.PlayerLeftEvent\032\023.mo"
-    "dlock.wasm.Empty\022P\n\016PlayersChanged\022).mod"
-    "lock.wasm.players.PlayersChangedEvent\032\023."
-    "modlock.wasm.EmptyB*Z(github.com/paralin"
-    "/modlock/src/wasm;wasmb\006proto3"
+    ".wasm.Empty\022C\n\007Respawn\022#.modlock.wasm.pl"
+    "ayers.PlayerRequest\032\023.modlock.wasm.Empty"
+    "\022J\n\nChangeTeam\022\'.modlock.wasm.players.Ch"
+    "angeTeamRequest\032\023.modlock.wasm.Empty\022F\n\n"
+    "ClearItems\022#.modlock.wasm.players.Player"
+    "Request\032\023.modlock.wasm.Empty\022B\n\006Freeze\022#"
+    ".modlock.wasm.players.FreezeRequest\032\023.mo"
+    "dlock.wasm.Empty\022J\n\016RestoreStamina\022#.mod"
+    "lock.wasm.players.PlayerRequest\032\023.modloc"
+    "k.wasm.Empty\022J\n\nSetStamina\022\'.modlock.was"
+    "m.players.SetStaminaRequest\032\023.modlock.wa"
+    "sm.Empty\022T\n\016RefreshAbility\022-.modlock.was"
+    "m.abilities.RefreshAbilityRequest\032\023.modl"
+    "ock.wasm.Empty\022`\n\tAbilities\022#.modlock.wa"
+    "sm.players.PlayerRequest\032).modlock.wasm."
+    "abilities.AbilitiesResponse\"\003\220\002\001\022I\n\nSetA"
+    "bility\022&.modlock.wasm.abilities.AbilityO"
+    "ptions\032\023.modlock.wasm.Empty\022H\n\010GiveItem\022"
+    "\'.modlock.wasm.abilities.GiveItemRequest"
+    "\032\023.modlock.wasm.Empty\022F\n\007BuyItem\022&.modlo"
+    "ck.wasm.abilities.BuyItemRequest\032\023.modlo"
+    "ck.wasm.Empty\022P\n\014TrainAbility\022+.modlock."
+    "wasm.abilities.TrainAbilityRequest\032\023.mod"
+    "lock.wasm.Empty\022e\n\tHeroBuild\022(.modlock.w"
+    "asm.abilities.HeroBuildRequest\032).modlock"
+    ".wasm.abilities.HeroBuildResponse\"\003\220\002\001\022T"
+    "\n\016ReplaceAbility\022-.modlock.wasm.abilitie"
+    "s.ReplaceAbilityRequest\032\023.modlock.wasm.E"
+    "mpty\022P\n\014HoldModifier\022+.modlock.wasm.abil"
+    "ities.HoldModifierRequest\032\023.modlock.wasm"
+    ".Empty\022P\n\014GiveModifier\022+.modlock.wasm.ab"
+    "ilities.GiveModifierRequest\032\023.modlock.wa"
+    "sm.Empty\022G\n\010Teleport\022&.modlock.wasm.move"
+    "ment.TeleportRequest\032\023.modlock.wasm.Empt"
+    "y\022E\n\007Zipline\022%.modlock.wasm.movement.Zip"
+    "lineRequest\032\023.modlock.wasm.Empty\022K\n\nMove"
+    "Player\022(.modlock.wasm.movement.MovePlaye"
+    "rRequest\032\023.modlock.wasm.Empty\022A\n\005Steer\022#"
+    ".modlock.wasm.movement.SteerRequest\032\023.mo"
+    "dlock.wasm.Empty\022A\n\005Drive\022#.modlock.wasm"
+    ".movement.DriveRequest\032\023.modlock.wasm.Em"
+    "pty\022L\n\013AdjustSouls\022(.modlock.wasm.player"
+    "s.AdjustSoulsRequest\032\023.modlock.wasm.Empt"
+    "y\022\\\n\023AdjustAbilityPoints\0220.modlock.wasm."
+    "players.AdjustAbilityPointsRequest\032\023.mod"
+    "lock.wasm.Empty\022P\n\rStartingSouls\022*.modlo"
+    "ck.wasm.players.StartingSoulsRequest\032\023.m"
+    "odlock.wasm.Empty\022H\n\tResetHero\022&.modlock"
+    ".wasm.players.ResetHeroRequest\032\023.modlock"
+    ".wasm.Empty\022>\n\004Heal\022!.modlock.wasm.playe"
+    "rs.HealRequest\032\023.modlock.wasm.Empty\022P\n\005S"
+    "ound\022\".modlock.wasm.effects.SoundRequest"
+    "\032#.modlock.wasm.effects.SoundResponse\022L\n"
+    "\013RestoreHero\022(.modlock.wasm.players.Rest"
+    "oreHeroRequest\032\023.modlock.wasm.Empty\022N\n\014S"
+    "creenEffect\022).modlock.wasm.effects.Scree"
+    "nEffectRequest\032\023.modlock.wasm.Empty\022X\n\021C"
+    "learScreenEffect\022..modlock.wasm.effects."
+    "ClearScreenEffectRequest\032\023.modlock.wasm."
+    "Empty\022N\n\014SilenceVoice\022).modlock.wasm.eff"
+    "ects.SilenceVoiceRequest\032\023.modlock.wasm."
+    "Empty\022Z\n\022SilencePlayerVoice\022/.modlock.wa"
+    "sm.effects.SilencePlayerVoiceRequest\032\023.m"
+    "odlock.wasm.Empty\022F\n\010HideCues\022%.modlock."
+    "wasm.effects.HideCuesRequest\032\023.modlock.w"
+    "asm.Empty\022[\n\tReadField\022%.modlock.wasm.fi"
+    "elds.ReadFieldRequest\032\".modlock.wasm.fie"
+    "lds.FieldResponse\"\003\220\002\001\022k\n\021ReadModifierFi"
+    "eld\022-.modlock.wasm.fields.ReadModifierFi"
+    "eldRequest\032\".modlock.wasm.fields.FieldRe"
+    "sponse\"\003\220\002\001\022I\n\nWriteField\022&.modlock.wasm"
+    ".fields.WriteFieldRequest\032\023.modlock.wasm"
+    ".Empty\022c\n\rReadFieldList\022%.modlock.wasm.f"
+    "ields.ReadFieldRequest\032&.modlock.wasm.fi"
+    "elds.FieldListResponse\"\003\220\002\001\022Q\n\016WriteFiel"
+    "dList\022*.modlock.wasm.fields.WriteFieldLi"
+    "stRequest\032\023.modlock.wasm.Empty\022d\n\013Entity"
+    "Class\022$.modlock.wasm.entities.EntityRequ"
+    "est\032*.modlock.wasm.entities.EntityClassR"
+    "esponse\"\003\220\002\001\022b\n\nEntityName\022$.modlock.was"
+    "m.entities.EntityRequest\032).modlock.wasm."
+    "entities.EntityNameResponse\"\003\220\002\001\022j\n\016Enti"
+    "tyPosition\022$.modlock.wasm.entities.Entit"
+    "yRequest\032-.modlock.wasm.entities.EntityP"
+    "ositionResponse\"\003\220\002\001\022j\n\rModifierState\022,."
+    "modlock.wasm.abilities.ModifierStateRequ"
+    "est\032&.modlock.wasm.abilities.ActiveRespo"
+    "nse\"\003\220\002\001\022a\n\tModifiers\022$.modlock.wasm.ent"
+    "ities.EntityRequest\032).modlock.wasm.abili"
+    "ties.ModifiersResponse\"\003\220\002\001\022Z\n\021HoldModif"
+    "ierState\0220.modlock.wasm.abilities.HoldMo"
+    "difierStateRequest\032\023.modlock.wasm.Empty\022"
+    "H\n\rSetFreeForAll\022\".modlock.wasm.SetFreeF"
+    "orAllRequest\032\023.modlock.wasm.Empty\022J\n\016Set"
+    "TeamSeating\022#.modlock.wasm.SetTeamSeatin"
+    "gRequest\032\023.modlock.wasm.Empty\022W\n\013CreateM"
+    "odel\022\".modlock.wasm.objects.ModelOptions"
+    "\032$.modlock.wasm.objects.ObjectResponse\022U"
+    "\n\nCreateText\022!.modlock.wasm.objects.Text"
+    "Options\032$.modlock.wasm.objects.ObjectRes"
+    "ponse\022]\n\016CreateParticle\022%.modlock.wasm.o"
+    "bjects.ParticleOptions\032$.modlock.wasm.ob"
+    "jects.ObjectResponse\022S\n\tCreateFog\022 .modl"
+    "ock.wasm.objects.FogOptions\032$.modlock.wa"
+    "sm.objects.ObjectResponse\022J\n\nMoveObject\022"
+    "\'.modlock.wasm.objects.MoveObjectRequest"
+    "\032\023.modlock.wasm.Empty\022D\n\007SetText\022$.modlo"
+    "ck.wasm.objects.SetTextRequest\032\023.modlock"
+    ".wasm.Empty\022T\n\017SetObjectHidden\022,.modlock"
+    ".wasm.objects.SetObjectHiddenRequest\032\023.m"
+    "odlock.wasm.Empty\022V\n\020ShowObjectOnlyTo\022-."
+    "modlock.wasm.objects.ShowObjectOnlyToReq"
+    "uest\032\023.modlock.wasm.Empty\022K\n\017ShowObjectT"
+    "oAll\022#.modlock.wasm.objects.ObjectReques"
+    "t\032\023.modlock.wasm.Empty\022H\n\014RemoveObject\022#"
+    ".modlock.wasm.objects.ObjectRequest\032\023.mo"
+    "dlock.wasm.Empty\022_\n\014ObjectEntity\022#.modlo"
+    "ck.wasm.objects.ObjectRequest\032%.modlock."
+    "wasm.entities.EntityResponse\"\003\220\002\001\022M\n\006Add"
+    "Bot\022 .modlock.wasm.players.BotOptions\032!."
+    "modlock.wasm.players.BotResponse\022E\n\tRemo"
+    "veBot\022#.modlock.wasm.players.PlayerReque"
+    "st\032\023.modlock.wasm.Empty\022=\n\nBlockInput\022\032."
+    "modlock.wasm.InputRequest\032\023.modlock.wasm"
+    ".Empty\022I\n\020BlockPlayerInput\022 .modlock.was"
+    "m.PlayerInputRequest\032\023.modlock.wasm.Empt"
+    "y\022>\n\005Press\022 .modlock.wasm.PlayerInputReq"
+    "uest\032\023.modlock.wasm.Empty\022D\n\013CancelPress"
+    "\022 .modlock.wasm.PlayerInputRequest\032\023.mod"
+    "lock.wasm.Empty\022=\n\nWatchInput\022\032.modlock."
+    "wasm.InputRequest\032\023.modlock.wasm.Empty\022B"
+    "\n\nRemapInput\022\037.modlock.wasm.RemapInputRe"
+    "quest\032\023.modlock.wasm.Empty\0225\n\002Ui\022\032.modlo"
+    "ck.wasm.ui.UiRequest\032\023.modlock.wasm.Empt"
+    "y\022D\n\013CallService\022\031.modlock.wasm.ServiceC"
+    "all\032\032.modlock.wasm.ServiceReply\022[\n\020Start"
+    "ServiceCall\022%.modlock.wasm.StartServiceC"
+    "allRequest\032 .modlock.wasm.ServiceCallSta"
+    "rted\022[\n\014CreateEntity\022$.modlock.wasm.enti"
+    "ties.EntityOptions\032%.modlock.wasm.entiti"
+    "es.EntityResponse\022Z\n\tFireInput\022\'.modlock"
+    ".wasm.entities.FireInputRequest\032$.modloc"
+    "k.wasm.entities.AliveResponse\022Z\n\014RemoveE"
+    "ntity\022$.modlock.wasm.entities.EntityRequ"
+    "est\032$.modlock.wasm.entities.AliveRespons"
+    "e\022W\n\020ShowEntityOnlyTo\022..modlock.wasm.ent"
+    "ities.ShowEntityOnlyToRequest\032\023.modlock."
+    "wasm.Empty\022L\n\017ShowEntityToAll\022$.modlock."
+    "wasm.entities.EntityRequest\032\023.modlock.wa"
+    "sm.Empty\022I\n\010SpawnNpc\022\035.modlock.wasm.npcs"
+    ".NpcOptions\032\036.modlock.wasm.npcs.NpcRespo"
+    "nse\022R\n\007ReadNpc\022\035.modlock.wasm.npcs.NpcRe"
+    "quest\032#.modlock.wasm.npcs.NpcStateRespon"
+    "se\"\003\220\002\001\022R\n\007MoveNpc\022!.modlock.wasm.npcs.M"
+    "oveNpcRequest\032$.modlock.wasm.entities.Al"
+    "iveResponse\022\\\n\014SetNpcHealth\022&.modlock.wa"
+    "sm.npcs.SetNpcHealthRequest\032$.modlock.wa"
+    "sm.entities.AliveResponse\022P\n\tRemoveNpc\022\035"
+    ".modlock.wasm.npcs.NpcRequest\032$.modlock."
+    "wasm.entities.AliveResponse\022a\n\014CreatePic"
+    "kup\022*.modlock.wasm.entities.CreatePickup"
+    "Request\032%.modlock.wasm.entities.PickupRe"
+    "sponse\022`\n\rPickupPresent\022$.modlock.wasm.e"
+    "ntities.PickupRequest\032$.modlock.wasm.ent"
+    "ities.AliveResponse\"\003\220\002\001\022Z\n\014RemovePickup"
+    "\022$.modlock.wasm.entities.PickupRequest\032$"
+    ".modlock.wasm.entities.AliveResponse\022h\n\014"
+    "FindEntities\022*.modlock.wasm.entities.Fin"
+    "dEntitiesRequest\032\'.modlock.wasm.entities"
+    ".EntitiesResponse\"\003\220\002\001\022t\n\022FindEntitiesBy"
+    "Name\0220.modlock.wasm.entities.FindEntitie"
+    "sByNameRequest\032\'.modlock.wasm.entities.E"
+    "ntitiesResponse\"\003\220\002\001\022d\n\016RemoveEntities\022,"
+    ".modlock.wasm.entities.RemoveEntitiesReq"
+    "uest\032$.modlock.wasm.entities.CountRespon"
+    "se\0224\n\010ClearMap\022\023.modlock.wasm.Empty\032\023.mo"
+    "dlock.wasm.Empty\022>\n\006Damage\022\037.modlock.was"
+    "m.combat.HitOptions\032\023.modlock.wasm.Empty"
+    "\022C\n\nKillEntity\022 .modlock.wasm.combat.Kil"
+    "lOptions\032\023.modlock.wasm.Empty\022S\n\005Trace\022!"
+    ".modlock.wasm.combat.TraceOptions\032\".modl"
+    "ock.wasm.combat.TraceResponse\"\003\220\002\001\022I\n\013Re"
+    "storeNpcs\022%.modlock.wasm.npcs.RestoreNpc"
+    "sRequest\032\023.modlock.wasm.Empty\0228\n\005Pause\022\032"
+    ".modlock.wasm.PauseRequest\032\023.modlock.was"
+    "m.Empty\022H\n\nMatchClock\022\023.modlock.wasm.Emp"
+    "ty\032 .modlock.wasm.MatchClockResponse\"\003\220\002"
+    "\001\022J\n\016HoldMatchClock\022#.modlock.wasm.HoldM"
+    "atchClockRequest\032\023.modlock.wasm.Empty\022<\n"
+    "\004Rift\022\023.modlock.wasm.Empty\032\032.modlock.was"
+    "m.RiftResponse\"\003\220\002\001\022@\n\tStartRift\022\036.modlo"
+    "ck.wasm.StartRiftRequest\032\023.modlock.wasm."
+    "Empty\022K\n\nMoveEntity\022(.modlock.wasm.entit"
+    "ies.MoveEntityRequest\032\023.modlock.wasm.Emp"
+    "ty\022K\n\nPushEntity\022(.modlock.wasm.entities"
+    ".PushEntityRequest\032\023.modlock.wasm.Empty\022"
+    "X\n\tEmitSound\022&.modlock.wasm.effects.Emit"
+    "SoundRequest\032#.modlock.wasm.effects.Soun"
+    "dResponse\022L\n\013AdjustSound\022(.modlock.wasm."
+    "effects.AdjustSoundRequest\032\023.modlock.was"
+    "m.Empty\022H\n\tStopSound\022&.modlock.wasm.effe"
+    "cts.StopSoundRequest\032\023.modlock.wasm.Empt"
+    "y\022@\n\004Kill\022#.modlock.wasm.players.PlayerR"
+    "equest\032\023.modlock.wasm.Empty\022M\n\013SetVeloci"
+    "ty\022).modlock.wasm.movement.SetVelocityRe"
+    "quest\032\023.modlock.wasm.Empty\022R\n\007Buttons\022#."
+    "modlock.wasm.players.PlayerRequest\032\035.mod"
+    "lock.wasm.ButtonsResponse\"\003\220\002\001\022Q\n\rWatchM"
+    "ovement\022+.modlock.wasm.movement.WatchMov"
+    "ementRequest\032\023.modlock.wasm.Empty\022Z\n\020Wat"
+    "chControllers\0221.modlock.wasm.controllers"
+    ".WatchControllersRequest\032\023.modlock.wasm."
+    "Empty\022O\n\020WatchProjectiles\022&.modlock.wasm"
+    ".combat.ProjectileOptions\032\023.modlock.wasm"
+    ".Empty\022\\\n\022HoldEntityModifier\0221.modlock.w"
+    "asm.abilities.HoldEntityModifierRequest\032"
+    "\023.modlock.wasm.Empty\022\\\n\022GiveEntityModifi"
+    "er\0221.modlock.wasm.abilities.GiveEntityMo"
+    "difierRequest\032\023.modlock.wasm.Empty2\233\023\n\003M"
+    "od\022<\n\005Start\022\030.modlock.wasm.StartEvent\032\031."
+    "modlock.wasm.StartResult\0226\n\005Frame\022\030.modl"
+    "ock.wasm.FrameEvent\032\023.modlock.wasm.Empty"
+    "\022B\n\007Command\022\032.modlock.wasm.CommandEvent\032"
+    "\033.modlock.wasm.CommandResult\0224\n\004Chat\022\027.m"
+    "odlock.wasm.ChatEvent\032\023.modlock.wasm.Emp"
+    "ty\0229\n\004Ping\022\027.modlock.wasm.PingEvent\032\030.mo"
+    "dlock.wasm.PingResult\0226\n\005World\022\030.modlock"
+    ".wasm.WorldEvent\032\023.modlock.wasm.Empty\022=\n"
+    "\007UiPress\022\035.modlock.wasm.ui.UiPressEvent\032"
+    "\023.modlock.wasm.Empty\022=\n\007UiInput\022\035.modloc"
+    "k.wasm.ui.UiInputEvent\032\023.modlock.wasm.Em"
+    "pty\022C\n\nUiDocument\022 .modlock.wasm.ui.UiDo"
+    "cumentEvent\032\023.modlock.wasm.Empty\022\?\n\010UiAc"
+    "tion\022\036.modlock.wasm.ui.UiActionEvent\032\023.m"
+    "odlock.wasm.Empty\022A\n\tUiOverlay\022\037.modlock"
+    ".wasm.ui.UiOverlayEvent\032\023.modlock.wasm.E"
+    "mpty\022E\n\013UiPlacement\022!.modlock.wasm.ui.Ui"
+    "PlacementEvent\032\023.modlock.wasm.Empty\022\?\n\010U"
+    "iWindow\022\036.modlock.wasm.ui.UiWindowEvent\032"
+    "\023.modlock.wasm.Empty\022>\n\005Serve\022\031.modlock."
+    "wasm.ServiceCall\032\032.modlock.wasm.ServiceR"
+    "eply\022H\n\016ServiceReplied\022!.modlock.wasm.Se"
+    "rviceRepliedEvent\032\023.modlock.wasm.Empty\022M"
+    "\n\006Damage\022 .modlock.wasm.combat.DamageEve"
+    "nt\032!.modlock.wasm.combat.DamageResult\022A\n"
+    "\007Damaged\022!.modlock.wasm.combat.DamagedEv"
+    "ent\032\023.modlock.wasm.Empty\022=\n\006Killed\022\036.mod"
+    "lock.wasm.combat.KillEvent\032\023.modlock.was"
+    "m.Empty\022L\n\013AbilityCast\022(.modlock.wasm.ab"
+    "ilities.AbilityCastEvent\032\023.modlock.wasm."
+    "Empty\022M\n\rModifierFired\022\'.modlock.wasm.co"
+    "mbat.ModifierFiredEvent\032\023.modlock.wasm.E"
+    "mpty\022=\n\006Healed\022\036.modlock.wasm.combat.Hea"
+    "lEvent\032\023.modlock.wasm.Empty\022D\n\014LevelChan"
+    "ged\022\037.modlock.wasm.combat.LevelEvent\032\023.m"
+    "odlock.wasm.Empty\022=\n\005Melee\022\037.modlock.was"
+    "m.combat.MeleeEvent\032\023.modlock.wasm.Empty"
+    "\022\?\n\007Parried\022\037.modlock.wasm.combat.ParryE"
+    "vent\032\023.modlock.wasm.Empty\0226\n\005Input\022\030.mod"
+    "lock.wasm.InputEvent\032\023.modlock.wasm.Empt"
+    "y\022D\n\010Restored\022#.modlock.wasm.players.Res"
+    "toredEvent\032\023.modlock.wasm.Empty\022I\n\014NpcsR"
+    "estored\022$.modlock.wasm.npcs.NpcsRestored"
+    "Event\032\023.modlock.wasm.Empty\022\?\n\006Launch\022 .m"
+    "odlock.wasm.combat.LaunchEvent\032\023.modlock"
+    ".wasm.Empty\022\?\n\006Impact\022 .modlock.wasm.com"
+    "bat.ImpactEvent\032\023.modlock.wasm.Empty\022A\n\006"
+    "Landed\022\".modlock.wasm.movement.LandedEve"
+    "nt\032\023.modlock.wasm.Empty\022Q\n\016SettingChange"
+    "d\022*.modlock.wasm.settings.SettingChanged"
+    "Event\032\023.modlock.wasm.Empty\022L\n\014PlayerJoin"
+    "ed\022\'.modlock.wasm.players.PlayerJoinedEv"
+    "ent\032\023.modlock.wasm.Empty\022H\n\nPlayerAway\022%"
+    ".modlock.wasm.players.PlayerAwayEvent\032\023."
+    "modlock.wasm.Empty\022P\n\016PlayerReturned\022).m"
+    "odlock.wasm.players.PlayerReturnedEvent\032"
+    "\023.modlock.wasm.Empty\022H\n\nPlayerLeft\022%.mod"
+    "lock.wasm.players.PlayerLeftEvent\032\023.modl"
+    "ock.wasm.Empty\022P\n\016PlayersChanged\022).modlo"
+    "ck.wasm.players.PlayersChangedEvent\032\023.mo"
+    "dlock.wasm.EmptyB*Z(github.com/paralin/m"
+    "odlock/src/wasm;wasmb\006proto3"
 };
 static const ::_pbi::DescriptorTable* PROTOBUF_NONNULL const
     descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fwasm_2eproto_deps[18] = {
@@ -1246,7 +1260,7 @@ static ::absl::once_flag descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc
 PROTOBUF_CONSTINIT const ::_pbi::DescriptorTable descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fwasm_2eproto = {
     false,
     false,
-    15750,
+    16188,
     descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fwasm_2eproto,
     "github.com/paralin/modlock/src/wasm/wasm.proto",
     &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fwasm_2eproto_once,
@@ -3067,9 +3081,9 @@ FrameEvent::FrameEvent(
                offsetof(Impl_, tick_),
            reinterpret_cast<const char*>(&from._impl_) +
                offsetof(Impl_, tick_),
-           offsetof(Impl_, time_seconds_) -
+           offsetof(Impl_, budget_microseconds_) -
                offsetof(Impl_, tick_) +
-               sizeof(Impl_::time_seconds_));
+               sizeof(Impl_::budget_microseconds_));
 
   // @@protoc_insertion_point(copy_constructor:modlock.wasm.FrameEvent)
 }
@@ -3087,9 +3101,9 @@ inline void FrameEvent::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
   ::memset(reinterpret_cast<char*>(&_impl_) +
                offsetof(Impl_, tick_),
            0,
-           offsetof(Impl_, time_seconds_) -
+           offsetof(Impl_, budget_microseconds_) -
                offsetof(Impl_, tick_) +
-               sizeof(Impl_::time_seconds_));
+               sizeof(Impl_::budget_microseconds_));
 }
 FrameEvent::~FrameEvent() {
   // @@protoc_insertion_point(destructor:modlock.wasm.FrameEvent)
@@ -3168,16 +3182,16 @@ FrameEvent::GetClassData() const {
   return FrameEvent_class_data_.base();
 }
 PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
-const ::_pbi::TcParseTable<3, 5, 2, 0, 2>
+const ::_pbi::TcParseTable<3, 6, 2, 0, 2>
 FrameEvent::_table_ = {
   {
     PROTOBUF_FIELD_OFFSET(FrameEvent, _impl_._has_bits_),
     0, // no _extensions_
-    5, 56,  // max_field_number, fast_idx_mask
+    6, 56,  // max_field_number, fast_idx_mask
     offsetof(decltype(_table_), field_lookup_table),
-    4294967264,  // skipmap
+    4294967232,  // skipmap
     offsetof(decltype(_table_), field_entries),
-    5,  // num_field_entries
+    6,  // num_field_entries
     2,  // num_aux_entries
     offsetof(decltype(_table_), aux_entries),
     FrameEvent_class_data_.base(),
@@ -3208,7 +3222,10 @@ FrameEvent::_table_ = {
     {::_pbi::TcParser::FastMtR1,
      {42, 2, 1,
       PROTOBUF_FIELD_OFFSET(FrameEvent, _impl_.controllers_)}},
-    {::_pbi::TcParser::MiniParse, {}},
+    // uint32 budget_microseconds = 6;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(FrameEvent, _impl_.budget_microseconds_), 5>(),
+     {48, 5, 0,
+      PROTOBUF_FIELD_OFFSET(FrameEvent, _impl_.budget_microseconds_)}},
     {::_pbi::TcParser::MiniParse, {}},
   }}, {{
     65535, 65535
@@ -3223,6 +3240,8 @@ FrameEvent::_table_ = {
     {PROTOBUF_FIELD_OFFSET(FrameEvent, _impl_.interactions_), _Internal::kHasBitsOffset + 1, 0, (0 | ::_fl::kFcRepeated | ::_fl::kPackedOpenEnum)},
     // repeated .modlock.wasm.controllers.PlayerControllers controllers = 5;
     {PROTOBUF_FIELD_OFFSET(FrameEvent, _impl_.controllers_), _Internal::kHasBitsOffset + 2, 1, (0 | ::_fl::kFcRepeated | ::_fl::kMessage | ::_fl::kTvTable)},
+    // uint32 budget_microseconds = 6;
+    {PROTOBUF_FIELD_OFFSET(FrameEvent, _impl_.budget_microseconds_), _Internal::kHasBitsOffset + 5, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
   }},
   {{
       {::_pbi::TcParser::GetTable<::modlock::wasm::movement::MovementSample>()},
@@ -3250,10 +3269,10 @@ PROTOBUF_NOINLINE void FrameEvent::Clear() {
       _impl_.controllers_.Clear();
     }
   }
-  if (BatchCheckHasBit(cached_has_bits, 0x00000018U)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x00000038U)) {
     ::memset(&_impl_.tick_, 0, static_cast<::size_t>(
-        reinterpret_cast<char*>(&_impl_.time_seconds_) -
-        reinterpret_cast<char*>(&_impl_.tick_)) + sizeof(_impl_.time_seconds_));
+        reinterpret_cast<char*>(&_impl_.budget_microseconds_) -
+        reinterpret_cast<char*>(&_impl_.tick_)) + sizeof(_impl_.budget_microseconds_));
   }
   _impl_._has_bits_.Clear();
   _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
@@ -3333,6 +3352,15 @@ PROTOBUF_NOINLINE void FrameEvent::Clear() {
     }
   }
 
+  // uint32 budget_microseconds = 6;
+  if (CheckHasBit(cached_has_bits, 0x00000020U)) {
+    if (this_._internal_budget_microseconds() != 0) {
+      target = stream->EnsureSpace(target);
+      target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
+          6, this_._internal_budget_microseconds(), target);
+    }
+  }
+
   if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
     target =
         ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
@@ -3358,7 +3386,7 @@ PROTOBUF_NOINLINE void FrameEvent::Clear() {
 
   ::_pbi::Prefetch5LinesFrom7Lines(&this_);
   cached_has_bits = this_._impl_._has_bits_[0];
-  if (BatchCheckHasBit(cached_has_bits, 0x0000001fU)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x0000003fU)) {
     // repeated .modlock.wasm.movement.MovementSample movement = 3;
     if (CheckHasBitForRepeated(cached_has_bits, 0x00000001U)) {
       total_size += 1UL * this_._internal_movement_size();
@@ -3391,6 +3419,13 @@ PROTOBUF_NOINLINE void FrameEvent::Clear() {
         total_size += 9;
       }
     }
+    // uint32 budget_microseconds = 6;
+    if (CheckHasBit(cached_has_bits, 0x00000020U)) {
+      if (this_._internal_budget_microseconds() != 0) {
+        total_size += ::_pbi::WireFormatLite::UInt32SizePlusOne(
+            this_._internal_budget_microseconds());
+      }
+    }
   }
   return this_.MaybeComputeUnknownFieldsSize(total_size,
                                              &this_._impl_._cached_size_);
@@ -3411,7 +3446,7 @@ void FrameEvent::MergeImpl(::google::protobuf::MessageLite& to_msg,
   (void)cached_has_bits;
 
   cached_has_bits = from._impl_._has_bits_[0];
-  if (BatchCheckHasBit(cached_has_bits, 0x0000001fU)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x0000003fU)) {
     if (CheckHasBitForRepeated(cached_has_bits, 0x00000001U)) {
       _this->_internal_mutable_movement()->InternalMergeFromWithArena(
           ::google::protobuf::MessageLite::internal_visibility(), arena,
@@ -3433,6 +3468,11 @@ void FrameEvent::MergeImpl(::google::protobuf::MessageLite& to_msg,
     if (CheckHasBit(cached_has_bits, 0x00000010U)) {
       if (::absl::bit_cast<::uint64_t>(from._internal_time_seconds()) != 0) {
         _this->_impl_.time_seconds_ = from._impl_.time_seconds_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000020U)) {
+      if (from._internal_budget_microseconds() != 0) {
+        _this->_impl_.budget_microseconds_ = from._impl_.budget_microseconds_;
       }
     }
   }
@@ -3457,8 +3497,8 @@ void FrameEvent::InternalSwap(FrameEvent* PROTOBUF_RESTRICT PROTOBUF_NONNULL oth
   _impl_.interactions_.InternalSwap(&other->_impl_.interactions_);
   _impl_.controllers_.InternalSwap(&other->_impl_.controllers_);
   ::google::protobuf::internal::memswap<
-      PROTOBUF_FIELD_OFFSET(FrameEvent, _impl_.time_seconds_)
-      + sizeof(FrameEvent::_impl_.time_seconds_)
+      PROTOBUF_FIELD_OFFSET(FrameEvent, _impl_.budget_microseconds_)
+      + sizeof(FrameEvent::_impl_.budget_microseconds_)
       - PROTOBUF_FIELD_OFFSET(FrameEvent, _impl_.tick_)>(
           reinterpret_cast<char*>(&_impl_.tick_),
           reinterpret_cast<char*>(&other->_impl_.tick_));

@@ -400,6 +400,78 @@ const (
 	CameraParamHorizontalOffset = playerspb.CameraParam_CAMERA_PARAM_HORIZONTAL_OFFSET
 )
 
+// GameAction is one of the game's own bound actions a mod may follow.
+type GameAction = uipb.GameAction
+
+// The values of GameAction.
+const (
+	// GameActionScoreboard holds the game's Tab screen while it is held.
+	GameActionScoreboard = uipb.GameAction_GAME_ACTION_SCOREBOARD
+	// GameActionExtraInfo shows the HUD's detail view while it is held. The
+	// game reports it only as the gDetailView class on its HUD panels.
+	GameActionExtraInfo = uipb.GameAction_GAME_ACTION_EXTRA_INFO
+)
+
+// ActionPhase is where a press stands: of a game action, or of a range's
+// handle.
+type ActionPhase = uipb.ActionPhase
+
+// The values of ActionPhase.
+const (
+	// ActionPhasePressed starts a press.
+	ActionPhasePressed = uipb.ActionPhase_ACTION_PHASE_PRESSED
+	// ActionPhaseReleased ends a press as the player let go.
+	ActionPhaseReleased = uipb.ActionPhase_ACTION_PHASE_RELEASED
+	// ActionPhaseCancelled ends a press before the player let go, as a stock
+	// overlay took the player's input or the screen lost the HUD. The release
+	// that follows sends nothing.
+	ActionPhaseCancelled = uipb.ActionPhase_ACTION_PHASE_CANCELLED
+	// ActionPhaseMoved reports where a range's handles stand while the
+	// player still holds one, at most ten times a second. A game action never
+	// moves.
+	ActionPhaseMoved = uipb.ActionPhase_ACTION_PHASE_MOVED
+)
+
+// Overlay names the stock interface that holds the player's input. When
+// several are open, the renderer names the first of chat, the shop, the
+// build editor, the item draft, a popup and the escape menu.
+type Overlay = uipb.Overlay
+
+// The values of Overlay.
+const (
+	// OverlayNone means the game has the player's input.
+	OverlayNone = uipb.Overlay_OVERLAY_NONE
+	// OverlayChat is the chat box, open for typing.
+	OverlayChat = uipb.Overlay_OVERLAY_CHAT
+	// OverlayShop is the item shop.
+	OverlayShop = uipb.Overlay_OVERLAY_SHOP
+	// OverlayBuilds is the build editor.
+	OverlayBuilds = uipb.Overlay_OVERLAY_BUILDS
+	// OverlayItemDraft is the item draft's choice.
+	OverlayItemDraft = uipb.Overlay_OVERLAY_ITEM_DRAFT
+	// OverlayPopup is a stock popup, such as a confirmation.
+	OverlayPopup = uipb.Overlay_OVERLAY_POPUP
+	// OverlayEscapeMenu is the escape menu, which pauses a local game.
+	OverlayEscapeMenu = uipb.Overlay_OVERLAY_ESCAPE_MENU
+)
+
+// DocumentFailure says why a document input's submission did not arrive.
+type DocumentFailure = uipb.DocumentFailure
+
+// The values of DocumentFailure.
+const (
+	// TooLarge is a document longer than 262,144 UTF-8 bytes.
+	DocumentFailureTooLarge = uipb.DocumentFailure_DOCUMENT_FAILURE_TOO_LARGE
+	// Expired is a transfer that did not finish within its deadline: 20
+	// seconds and one more for each 14,400 bytes the document declares.
+	DocumentFailureExpired = uipb.DocumentFailure_DOCUMENT_FAILURE_EXPIRED
+	// Cancelled is a transfer the player stopped, as by closing its menu.
+	DocumentFailureCancelled = uipb.DocumentFailure_DOCUMENT_FAILURE_CANCELLED
+	// Malformed is a transfer whose frames were missing, out of order, or
+	// not text.
+	DocumentFailureMalformed = uipb.DocumentFailure_DOCUMENT_FAILURE_MALFORMED
+)
+
 // PingKind is how a player pinged.
 type PingKind = wasmpb.PingKind
 
@@ -513,6 +585,12 @@ type SoundOptions = effectspb.SoundOptions
 
 // ScreenTiming is a screen effect's timing in seconds.
 type ScreenTiming = effectspb.ScreenTiming
+
+// CueRule keeps one particle or sound the server starts from chosen players.
+// The event that caused the cue still resolves; only who sees or hears it
+// changes. A cue a player's own client predicts, such as their own parry,
+// never comes from the server, so no rule reaches it.
+type CueRule = effectspb.CueRule
 
 // FieldWrite writes one schema field of an entity the host creates.
 type FieldWrite = fieldspb.FieldWrite
@@ -693,8 +771,17 @@ type BotOptionsHeroName = playerspb.BotOptions_HeroName
 // BotOptionsHeroId sets BotOptions.Hero to HeroId.
 type BotOptionsHeroId = playerspb.BotOptions_HeroId
 
+// UiWindowEvent is the run of a list's rows a player's renderer asks for:
+// those near the list's visible box, which it draws as the player scrolls.
+// The mod answers by drawing the list with that window's rows. A list the
+// renderer has not asked about yet shows its first 50 rows.
+type UiWindowEvent = uipb.UiWindowEvent
+
 // Wheel reports one wheel step over a slider, anchored to its pointer position.
 type Wheel = uipb.Wheel
+
+// RangeEvent reports the player's hold on one handle of a range.
+type RangeEvent = uipb.RangeEvent
 
 // UiPressEvent reports a press on a button in a player's interface, or a
 // press a layout's script sent with an action and a payload.
@@ -718,6 +805,50 @@ type UiInputEventChoice = uipb.UiInputEvent_Choice
 
 // UiInputEventWheel sets UiInputEvent.Value to Wheel.
 type UiInputEventWheel = uipb.UiInputEvent_Wheel
+
+// UiInputEventRange sets UiInputEvent.Value to Range.
+type UiInputEventRange = uipb.UiInputEvent_Range
+
+// UiInputEventRow sets UiInputEvent.Value to Row.
+type UiInputEventRow = uipb.UiInputEvent_Row
+
+// UiDocumentEvent ends one submission from a player's document input: the
+// whole document, or why it did not arrive.
+type UiDocumentEvent = uipb.UiDocumentEvent
+
+// UiDocumentEventDelivered sets UiDocumentEvent.Result to Delivered.
+type UiDocumentEventDelivered = uipb.UiDocumentEvent_Delivered
+
+// UiDocumentEventFailed sets UiDocumentEvent.Result to Failed.
+type UiDocumentEventFailed = uipb.UiDocumentEvent_Failed
+
+// DocumentDelivered is a submission that arrived whole.
+type DocumentDelivered = uipb.DocumentDelivered
+
+// DocumentFailed is a submission that ended without its document.
+type DocumentFailed = uipb.DocumentFailed
+
+// UiActionEvent reports one phase of a game action the mod's root follows.
+// Each press reaches the mod once as pressed, then once as released or
+// cancelled.
+type UiActionEvent = uipb.UiActionEvent
+
+// UiOverlayEvent reports the stock overlay that now holds a player's input,
+// to a mod whose root follows overlays.
+type UiOverlayEvent = uipb.UiOverlayEvent
+
+// Bounds is a box on a player's screen in layout units, the units of a
+// style's pixels, measured from the screen's top left corner. The screen is
+// 1080 layout units tall at every resolution.
+type Bounds = uipb.Bounds
+
+// UiPlacementEvent reports where a player's screen places a mod's
+// interface, to a mod whose root follows placement. Each event holds the
+// whole placement.
+type UiPlacementEvent = uipb.UiPlacementEvent
+
+// Measured is the bounds of the node a tree names with measure.
+type Measured = uipb.Measured
 
 // StartEvent describes the server the mod starts in.
 type StartEvent = wasmpb.StartEvent
@@ -1387,6 +1518,13 @@ func SilenceVoice(concepts []string) error {
 // concepts until called again, on top of those silenced for everyone.
 func (p Player) SilenceVoice(concepts []string) error {
 	return invoke("SilencePlayerVoice", &effectspb.SilencePlayerVoiceRequest{Player: p.Slot(), Concepts: concepts}, nil)
+}
+
+// HideCues replaces the mod's cue rules: each keeps the particle or sound
+// it names from its viewers until called again, while the event that
+// caused the cue still resolves. Stopping the mod shows every cue again.
+func HideCues(rules []*CueRule) error {
+	return invoke("HideCues", &effectspb.HideCuesRequest{Rules: rules}, nil)
 }
 
 // ReadField reads one schema field of a live entity, such as the int32
@@ -2135,6 +2273,21 @@ type modHandlers interface {
 	UiPress(event *UiPressEvent) error
 	// UiInput reports a change to an input in a player's interface.
 	UiInput(event *UiInputEvent) error
+	// UiDocument reports the end of a submission from a player's document
+	// input, with its whole text or why it failed.
+	UiDocument(event *UiDocumentEvent) error
+	// UiAction reports a phase of a game action the root of a player's
+	// interface follows.
+	UiAction(event *UiActionEvent) error
+	// UiOverlay reports the stock overlay that now holds a player's input, to
+	// a mod whose root follows overlays.
+	UiOverlay(event *UiOverlayEvent) error
+	// UiPlacement reports where a player's screen places the mod's interface,
+	// to a mod whose root follows placement.
+	UiPlacement(event *UiPlacementEvent) error
+	// UiWindow reports the run of a list's rows a player's renderer asks for,
+	// which the mod answers by drawing that list's window.
+	UiWindow(event *UiWindowEvent) error
 	// Serve calls a service the mod serves from the host.
 	Serve(event *ServiceCall) (*ServiceReply, error)
 	// ServiceReplied ends one StartServiceCall, in a frame after the call.
@@ -2267,6 +2420,36 @@ func serveMod(handlers modHandlers, call *wasmpb.Call) *wasmpb.Reply {
 			return &wasmpb.Reply{Error: err.Error()}
 		}
 		return answer(nil, handlers.UiInput(event))
+	case "UiDocument":
+		event := &UiDocumentEvent{}
+		if err := event.UnmarshalVT(call.GetRequest()); err != nil {
+			return &wasmpb.Reply{Error: err.Error()}
+		}
+		return answer(nil, handlers.UiDocument(event))
+	case "UiAction":
+		event := &UiActionEvent{}
+		if err := event.UnmarshalVT(call.GetRequest()); err != nil {
+			return &wasmpb.Reply{Error: err.Error()}
+		}
+		return answer(nil, handlers.UiAction(event))
+	case "UiOverlay":
+		event := &UiOverlayEvent{}
+		if err := event.UnmarshalVT(call.GetRequest()); err != nil {
+			return &wasmpb.Reply{Error: err.Error()}
+		}
+		return answer(nil, handlers.UiOverlay(event))
+	case "UiPlacement":
+		event := &UiPlacementEvent{}
+		if err := event.UnmarshalVT(call.GetRequest()); err != nil {
+			return &wasmpb.Reply{Error: err.Error()}
+		}
+		return answer(nil, handlers.UiPlacement(event))
+	case "UiWindow":
+		event := &UiWindowEvent{}
+		if err := event.UnmarshalVT(call.GetRequest()); err != nil {
+			return &wasmpb.Reply{Error: err.Error()}
+		}
+		return answer(nil, handlers.UiWindow(event))
 	case "Serve":
 		event := &ServiceCall{}
 		if err := event.UnmarshalVT(call.GetRequest()); err != nil {

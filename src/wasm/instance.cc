@@ -21,6 +21,20 @@
 namespace modlock::wasm {
 namespace {
 
+// EventName names call for its budget's reports. A Serve event also names
+// the service method it carries, as "Serve arena.match/control", since one
+// mod may serve many methods and each may run long for its own reason.
+std::string EventName(const Call& call) {
+  if (call.method() != "Serve") {
+    return call.method();
+  }
+  ServiceCall served;
+  if (!served.ParseFromString(call.request())) {
+    return call.method();
+  }
+  return std::format("Serve {}/{}", served.service(), served.method());
+}
+
 // ThreadTime returns the processor time the calling thread has used, in user
 // and kernel mode. Time it spends blocked, preempted or waiting for memory
 // paged in from disk is not in it.
@@ -84,6 +98,9 @@ Instance::Instance(Runtime& runtime, const Limits& limits, HostCall host_call)
              uint64_t& delta) -> wasmtime::Result<wasmtime::DeadlineKind> {
         if (Left() <= Left().zero()) {
           return wasmtime::Error("the time budget is spent");
+        }
+        if (limits_.stop.stop_requested()) {
+          return wasmtime::Error("the instance was stopped");
         }
         Sample(context);
         delta = NextTicks();
@@ -219,7 +236,8 @@ std::expected<Reply, std::string> Instance::Deliver(const Call& call) {
 
   // Pass the call, timing the mod within its budget.
   call.SerializeToString(&pending_);
-  SetBudget(call.method(), call.method() == "Start" ? limits_.start_budget : limits_.event_budget);
+  SetBudget(EventName(call),
+            call.method() == "Start" ? limits_.start_budget : limits_.event_budget);
   busy_ = true;
   auto called = typed.ok_ref().call(store_.context(), static_cast<uint32_t>(pending_.size()));
   busy_ = false;
@@ -324,6 +342,9 @@ uint64_t Instance::NextTicks() const {
   // Wake for the sample when the call is not due one yet, and on every tick
   // once it is.
   const auto ticks = Ticks(Left());
+  if (limits_.stop.stop_possible()) {
+    return std::min<uint64_t>(ticks, 1);
+  }
   if (limits_.sample_after <= limits_.sample_after.zero()) {
     return ticks;
   }

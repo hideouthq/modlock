@@ -385,10 +385,19 @@ end
 -- draws them, @modlock/ui, serves them with serveInterface, so the library
 -- loads without it.
 export type Interface = {
-	-- press takes a press on the button with id node, or on the ability bar.
-	press: (player: Player, node: string) -> (),
+	-- press takes a press on the button with id node, on the ability bar, or
+	-- on the panel a layout's binding names as action.
+	press: (player: Player, node: string, action: string) -> (),
 	-- change takes a change to the input with id node, or a wheel step.
-	change: (player: Player, node: string, value: (string | number | boolean | Wheel)?) -> (),
+	change: (player: Player, node: string, value: (string | number | boolean | Wheel | RangeEvent)?) -> (),
+	-- act takes a phase of a game action the player's root follows.
+	act: (player: Player, action: GameAction, phase: ActionPhase) -> (),
+	-- overlay takes the stock overlay that now holds the player's input.
+	overlay: (player: Player, overlay: Overlay) -> (),
+	-- placement takes where the player's screen places the interface.
+	placement: (event: UiPlacementEvent) -> (),
+	-- window takes the window of a list a player's screen asks for.
+	window: (event: UiWindowEvent) -> (),
 	-- tick takes the game clock at each frame, before the timers run.
 	tick: (seconds: number) -> (),
 	-- players takes each player list the host reports.
@@ -603,25 +612,23 @@ export type CastOptions<M> = {
 }
 
 -- Cast keeps a mode's players: one member for each human who finished
--- joining, made by the mode's join and ended by its leave. Members are keyed
--- by slot and connection generation, so a reconnect is a leave and a join.
--- Cast learns of joins and leaves from the host's player reports and settles
--- them on the next frame; it never walks the player list on a frame where
--- nothing changed.
+-- Cast tracks a mode's active players: one member per connected human, created
+-- by the mode's join callback and cleaned up by its leave callback. Members are
+-- keyed by slot and connection generation, so a reconnect is treated as a leave
+-- followed by a join. Cast updates membership from host player events on the
+-- next frame and avoids scanning the player list when nothing changed.
 --
--- A member may carry a want: to sit on a hero and team, and to come back a
--- while after its hero falls. The mode gives one want for every member or a
--- function that reads it from the member each frame, so a want follows the
--- member's own state. A human whose want leaves the hero free still gets one
--- when the game leaves them on a team without a hero, as its own spawn on
--- joining can, since nothing else would ever seat them. Each frame Cast
--- compares the want with what the member's hero shows, asks the game again at
--- most once a second while they differ, and stops asking once they match.
--- That is a reconciliation loop: a lost or refused ask is only asked again,
--- never reported as a failure.
+-- Each member can declare a target state (hero, team, and respawn delay),
+-- either shared across all members or computed per frame from the member's
+-- state. If the target omits a hero but the game places the player on a team
+-- without one, Cast assigns a hero so the player is not stuck unseated. On each
+-- frame, Cast compares the target state with the member's live hero, retries at
+-- most once per second while they differ, and stops once they match. This is a
+-- reconciliation loop: dropped or rejected requests are retried automatically
+-- rather than reported as errors.
 --
--- A frame costs one pawn read per member, which the mode reads back with
--- pawn instead of asking the game again.
+-- Each frame costs one pawn lookup per member, which the mode can read back
+-- through pawn instead of querying the game again.
 export type Cast<M> = {
 	-- size returns the number of members.
 	size: (self: Cast<M>) -> number,
@@ -632,8 +639,8 @@ export type Cast<M> = {
 	-- pawn returns the member's hero as Cast read it this frame.
 	pawn: (self: Cast<M>, player: Player) -> Pawn?,
 	-- frame settles the joins and leaves reported since the last frame, reads
-	-- each member's hero, and asks the game once a second for any want it does
-	-- not show yet. seconds is the game clock.
+	-- each member's hero, and retries applying any desired state that has not
+	-- taken effect yet at most once per second. seconds is the game clock.
 	frame: (self: Cast<M>, seconds: number) -> (),
 }
 
@@ -860,7 +867,7 @@ local function side<M>(cast: CastState<M>, seat: Seat<M>): number
 	return if sapphire < amber then 3 else 2
 end
 
--- seatHero asks the game to put the member on hero and their team.
+-- seatHero assigns the member to the given hero and team.
 local function seatHero<M>(cast: CastState<M>, seat: Seat<M>, want: Want, hero: string | number)
 	-- Any hero keeps the one the member has, or else takes a random one.
 	local pawn = seat.pawn
@@ -911,8 +918,8 @@ local function reconcile<M>(cast: CastState<M>, seat: Seat<M>, now: number)
 end
 
 -- frame settles the joins and leaves reported since the last frame, reads
--- each member's hero, and asks the game once a second for any want it does
--- not show yet. seconds is the game clock.
+-- each member's hero, and retries applying any desired state that has not taken
+-- effect yet at most once per second. seconds is the game clock.
 function Cast.frame<M>(self: CastState<M>, seconds: number)
 	-- Settle the player list the host reported since the last frame.
 	local reported = self.reported
@@ -1015,6 +1022,117 @@ local function schedule(delay: number, run: () -> number?): Timer
 	}, timerMethods) :: any
 	table.insert(entries, entry)
 	return entry
+end
+
+-- Task is work a mod spreads across frames, so one frame never holds the
+-- server's tick:
+--
+--   local load = modlock.task(function(t)
+--   	for _, row in rows do
+--   		decode(row)
+--   		t:pace()
+--   	end
+--   end)
+--   load:cancel()
+--
+-- A task runs in its own coroutine and starts on the next frame, after the
+-- mod's frame handlers. pace returns at once while the frame is within the
+-- time the host gave the mod and yields to the next frame once it is past it;
+-- frame always yields to the next frame. Between two frames the mod's event
+-- has returned to the host, so damage, commands and pings in the ticks between
+-- run at once against live state. A host that gives the mod no budget sends
+-- zero, and pace then never yields, so a task runs as a plain loop would.
+--
+-- Each frame resumes the tasks that yielded to it in the order they yielded,
+-- each running until it next yields. A resumed task runs one step before pace
+-- can stop it, so a costly task cannot starve the others; the price is that a
+-- frame can overrun its budget by one step of each task. cancel ends a task
+-- at its next pace or frame: its coroutine is closed and runs no further step.
+export type Task = {
+	-- finished reports whether the task ended, by returning, erroring or cancel.
+	finished: boolean,
+	-- cancel ends the task at its next pace or frame.
+	cancel: (self: Task) -> (),
+	-- pace yields to the next frame once this one is past its budget.
+	pace: (self: Task) -> (),
+	-- frame yields to the next frame.
+	frame: (self: Task) -> (),
+}
+
+type TaskEntry = Task & {
+	cancelled: boolean,
+	thread: thread,
+}
+
+-- deadline is the os.clock reading past which the frame is late.
+local deadline = math.huge
+
+-- waitingTasks holds the tasks the next frame resumes, in the order they
+-- yielded.
+local waitingTasks: { TaskEntry } = {}
+
+local taskMethods = {}
+taskMethods.__index = taskMethods
+
+function taskMethods.cancel(self: TaskEntry)
+	self.cancelled = true
+end
+
+function taskMethods.pace(self: TaskEntry)
+	if self.cancelled or modlock.late() then
+		coroutine.yield()
+	end
+end
+
+function taskMethods.frame(self: TaskEntry)
+	coroutine.yield()
+end
+
+-- task starts fn on the next frame and returns its handle.
+function modlock.task(fn: (task: Task) -> ()): Task
+	local entry: TaskEntry = setmetatable({ finished = false, cancelled = false }, taskMethods) :: any
+	entry.thread = coroutine.create(function()
+		fn(entry)
+	end)
+	table.insert(waitingTasks, entry)
+	return entry
+end
+
+-- late reports whether the current frame is past the time the host gave the
+-- mod. It is false whenever the host gave none.
+function modlock.late(): boolean
+	return os.clock() > deadline
+end
+
+-- beginFrame starts the frame's budget, in microseconds, before the frame's
+-- handlers so they count against it. Zero means the host gave none; the
+-- decoder reads an absent budget as zero, which Luau counts as true, so the
+-- test is against zero.
+local function beginFrame(budgetMicroseconds: number)
+	deadline = if budgetMicroseconds ~= 0 then os.clock() + budgetMicroseconds / 1e6 else math.huge
+end
+
+-- resumeTasks resumes the tasks that yielded to this frame, ending each
+-- cancelled one. A task that yields again waits for the next frame.
+local function resumeTasks()
+	local batch = waitingTasks
+	waitingTasks = {}
+	for _, entry in batch do
+		if entry.cancelled then
+			coroutine.close(entry.thread)
+			entry.finished = true
+			continue
+		end
+		local ok, failure = coroutine.resume(entry.thread)
+		if coroutine.status(entry.thread) == "suspended" then
+			table.insert(waitingTasks, entry)
+			continue
+		end
+		entry.finished = true
+		if not ok then
+			modlock.log("task failed: " .. tostring(failure))
+		end
+	end
 end
 
 -- after runs fn once, seconds from now. Time is the game's, so a paused game
@@ -1442,6 +1560,9 @@ local handlers: ModHandlers = {
 	end,
 
 	frame = function(event)
+		-- Start the frame's budget before the library's clocks and the mod's
+		-- handlers, which count against it, then resume the tasks.
+		beginFrame(event.budgetMicroseconds)
 		if interface then
 			interface.tick(event.timeSeconds)
 		end
@@ -1450,6 +1571,7 @@ local handlers: ModHandlers = {
 		for _, handler in frames do
 			handler(event)
 		end
+		resumeTasks()
 	end,
 
 	command = function(event)
@@ -1492,7 +1614,7 @@ local handlers: ModHandlers = {
 		local served = interface
 		if served then
 			modlock.after(0, function()
-				served.press(event.player, event.node)
+				served.press(event.player, event.node, event.action)
 			end)
 		end
 	end,
@@ -1501,6 +1623,43 @@ local handlers: ModHandlers = {
 		if served then
 			modlock.after(0, function()
 				served.change(event.player, event.node, event.value)
+			end)
+		end
+	end,
+	-- This library draws no document input, so no submission can end here.
+	uiDocument = function() end,
+	uiAction = function(event)
+		local served = interface
+		local action, phase = event.action, event.phase
+		if served and action and phase then
+			modlock.after(0, function()
+				served.act(event.player, action, phase)
+			end)
+		end
+	end,
+	uiPlacement = function(event)
+		local served = interface
+		if served then
+			modlock.after(0, function()
+				served.placement(event)
+			end)
+		end
+	end,
+	uiWindow = function(event)
+		local served = interface
+		if served then
+			modlock.after(0, function()
+				served.window(event)
+			end)
+		end
+	end,
+	uiOverlay = function(event)
+		-- The wire leaves out "none", the overlay's zero value.
+		local served = interface
+		if served then
+			local overlay: Overlay = event.overlay or "none"
+			modlock.after(0, function()
+				served.overlay(event.player, overlay)
 			end)
 		end
 	end,

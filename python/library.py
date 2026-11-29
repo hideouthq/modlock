@@ -195,23 +195,20 @@ def _watch_players(watcher: Callable[[list[Connection]], object]) -> None:
 # Cast keeps a mode's players: one member for each human who finished
 # joining, made by the mode's join and ended by its leave. Members are keyed
 # by slot and connection generation, so a reconnect is a leave and a join.
-# Cast learns of joins and leaves from the host's player reports and settles
-# them on the next frame; it never walks the player list on a frame where
-# nothing changed.
+# Cast updates membership from host player events on the next frame and avoids
+# scanning the player list when nothing changed.
 #
-# A member may carry a want: to sit on a hero and team, and to come back a
-# while after its hero falls. The mode gives one want for every member or a
-# function that reads it from the member each frame, so a want follows the
-# member's own state. A human whose want leaves the hero free still gets one
-# when the game leaves them on a team without a hero, as its own spawn on
-# joining can, since nothing else would ever seat them. Each frame Cast
-# compares the want with what the member's hero shows, asks the game again at
-# most once a second while they differ, and stops asking once they match.
-# That is a reconciliation loop: a lost or refused ask is only asked again,
-# never reported as a failure.
+# Each member can declare a target state (hero, team, and respawn delay),
+# either shared across all members or computed per frame from the member's
+# state. If the target omits a hero but the game places the player on a team
+# without one, Cast assigns a hero so the player is not stuck unseated. On each
+# frame, Cast compares the target state with the member's live hero, retries at
+# most once per second while they differ, and stops once they match. This is a
+# reconciliation loop: dropped or rejected requests are retried automatically
+# rather than reported as errors.
 #
-# A frame costs one pawn read per member, which the mode reads back with
-# Cast.pawn instead of asking the game again.
+# Each frame costs one pawn lookup per member, which the mode can read back
+# through Cast.pawn instead of querying the game again.
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -317,8 +314,8 @@ class Cast[M]:
 
     def frame(self, seconds: float) -> None:
         """frame settles the joins and leaves reported since the last frame,
-        reads each member's hero, and asks the game once a second for any want
-        it does not show yet. seconds is the game clock."""
+        reads each member's hero, and retries applying any desired state that has
+        not taken effect yet at most once per second. seconds is the game clock."""
         if self._reported is not None:
             self._settle(self._reported, seconds)
             self._reported = None
@@ -431,7 +428,7 @@ class Cast[M]:
         return known is None or pawn.hero == known.id
 
     def _seat(self, seat: _Seat[M], want: Want, hero: str | int) -> None:
-        """_seat asks the game to put the member on hero and their team."""
+        """_seat assigns the member to the given hero and team."""
         # Any hero keeps the one the member has, or else takes a random one.
         pawn = seat.pawn
         pick = hero
@@ -461,12 +458,11 @@ class Cast[M]:
 
 
 
-# Seating keeps each player the mod seats on the hero and team it asked for.
-# seat records what one player should have, and one Cast the library runs
-# itself asks the game until the player's hero shows it, and again after a
-# hero change. The same Cast brings fallen heroes back after the respawn
-# delay. It starts with the first seat or respawn delay, so a mod that uses
-# neither pays nothing.
+# Seating keeps each player the mod seats on the hero and team requested.
+# seat records what one player should have, and an internal Cast retries the
+# assignment until the player's hero matches it, and reapplies it after a hero
+# change. The same Cast respawns fallen heroes after the respawn delay. It starts
+# with the first seat or respawn delay, so a mod that uses neither pays nothing.
 
 # _seated holds what each seated player wants by slot, with the generation of
 # the connection it was asked for, so a wish never passes to the next player
@@ -528,12 +524,12 @@ class _PlayerMethods:
         has or else a random one. team is 2 or 3; without one the player
         keeps their hero's team or joins the side with fewer heroes.
 
-        The hero appears on a later frame, and on_spawn hears of it. The
-        library asks the game again until the player has the seat, and once
-        more after the player changes hero, so a call before the game is
-        ready is not lost. Seating the player again replaces the seat, and it
-        ends when they leave. It returns False when nobody holds the player's
-        slot."""
+        The hero spawns on a later frame and triggers on_spawn. The library
+        retries the assignment until the player is seated, and reapplies it if
+        the player changes hero, so a call made before the game is ready is not
+        lost. Calling seat again replaces the previous assignment, and the
+        assignment clears when the player leaves. Returns False if the player
+        slot is empty."""
         held = connection(self)
         if held is None:
             return False
@@ -1366,7 +1362,7 @@ def _start(event: StartEvent) -> StartResult:
 
 
 # UiValue is an input's new value as the host checked it.
-type UiValue = str | float | bool | int | Wheel | None
+type UiValue = str | float | bool | int | Wheel | RangeEvent | None
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -1374,10 +1370,19 @@ class _UiHandlers:
     """_UiHandlers are modlock.ui's handlers of the events its interfaces
     raise, which it registers when a mod imports it."""
 
-    # press runs the handler of the button a player pressed.
-    press: Callable[[Player, str], object]
+    # press runs the handler of the button a player pressed, or of the layout
+    # binding the press's action names.
+    press: Callable[[Player, str, str], object]
     # change runs the handler of the input a player changed.
     change: Callable[[Player, str, UiValue], object]
+    # act runs the handler of a game action a player used.
+    act: Callable[[Player, GameAction, ActionPhase], object]
+    # overlay runs the handler of a mod that follows a player's overlays.
+    overlay: Callable[[Player, Overlay], object]
+    # placement runs the handler of a mod that follows a player's placement.
+    placement: Callable[[UiPlacementEvent], object]
+    # window draws the window of a list a player's screen asks for.
+    window: Callable[[UiWindowEvent], object]
     # tick advances the interface clock to each frame.
     tick: Callable[[float], object]
 
@@ -1452,8 +1457,8 @@ def _ui_press(event: UiPressEvent) -> None:
     # also runs with the next frame.
     ui = _ui
     if ui is not None:
-        player, node = event.player, event.node
-        after(0, lambda: ui.press(player, node))
+        player, node, action = event.player, event.node, event.action
+        after(0, lambda: ui.press(player, node, action))
 
 
 def _ui_input(event: UiInputEvent) -> None:
@@ -1462,6 +1467,42 @@ def _ui_input(event: UiInputEvent) -> None:
     if ui is not None:
         player, node, value = event.player, event.node, event.value
         after(0, lambda: ui.change(player, node, value))
+
+
+def _ui_document(event: UiDocumentEvent) -> None:
+    # This library draws no document input, so no submission can end here.
+    pass
+
+
+def _ui_action(event: UiActionEvent) -> None:
+    # A game action runs with the next frame, as a press does.
+    ui = _ui
+    action, phase = event.action, event.phase
+    if ui is not None and action is not None and phase is not None:
+        player = event.player
+        after(0, lambda: ui.act(player, action, phase))
+
+
+def _ui_overlay(event: UiOverlayEvent) -> None:
+    # An overlay change runs with the next frame; the wire leaves out "none".
+    ui = _ui
+    if ui is not None:
+        player, overlay = event.player, event.overlay or "none"
+        after(0, lambda: ui.overlay(player, overlay))
+
+
+def _ui_placement(event: UiPlacementEvent) -> None:
+    # A placement runs with the next frame, as a press does.
+    ui = _ui
+    if ui is not None:
+        after(0, lambda: ui.placement(event))
+
+
+def _ui_window(event: UiWindowEvent) -> None:
+    # A window runs with the next frame, as a press does.
+    ui = _ui
+    if ui is not None:
+        after(0, lambda: ui.window(event))
 
 
 def _console(method: str, payload: bytes) -> bytes:
@@ -1669,6 +1710,11 @@ _HANDLERS: dict[str, Callable[[Any], Any]] = {
     "world": _world,
     "ui_press": _ui_press,
     "ui_input": _ui_input,
+    "ui_document": _ui_document,
+    "ui_action": _ui_action,
+    "ui_overlay": _ui_overlay,
+    "ui_placement": _ui_placement,
+    "ui_window": _ui_window,
     "serve": _serve,
     "service_replied": _service_replied,
     "damage": _damage,

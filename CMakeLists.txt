@@ -150,6 +150,7 @@ add_library(modlock_sdk SHARED
   src/gameinterop/free_for_all_relations.cc
   src/gameinterop/transmit_hook.cc
   src/gameinterop/frame_timing.cc
+  src/gameinterop/game_data.cc
   src/gameinterop/game_rules.cc
   src/gameinterop/game_signatures.cc
   ${CMAKE_CURRENT_BINARY_DIR}/src/gameinterop/game_signatures_data.cc
@@ -159,7 +160,9 @@ add_library(modlock_sdk SHARED
   src/gameinterop/keyvalues.cc
   src/gameinterop/match_clock.cc
   src/gameinterop/native_chat_hook.cc
+  src/gameinterop/native_effect_filter.cc
   src/gameinterop/native_ping_filter.cc
+  src/gameinterop/native_post_filter.cc
   src/gameinterop/native_damage.cc
   src/gameinterop/native_trace.cc
   src/gameinterop/native_user_messages.cc
@@ -220,10 +223,12 @@ add_library(modlock_sdk SHARED
   src/wasm/restores.cc
   src/wasm/seating.cc
   src/wasm/voice.cc
+  src/wasm/cues.cc
   src/wasm/effects.cc
   src/wasm/effects_combat.cc
   src/wasm/call_profile.cc
   src/wasm/service_calls.cc
+  src/wasm/worker.cc
   src/wasm/console_lines.cc
   src/wasm/entity_rules.cc
   src/wasm/game_services.cc
@@ -592,6 +597,7 @@ if(BUILD_TESTING)
     tests/mapped_module_image_test.cc
     tests/modifier_states_test.cc
     tests/native_chat_hook_test.cc
+    tests/native_effect_filter_test.cc
     tests/native_ping_filter_test.cc
     tests/net_listen_boot_test.cc
     tests/pawn_observer_ability_test.cc

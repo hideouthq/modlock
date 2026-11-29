@@ -70,6 +70,7 @@ type ControlRequest struct {
 	//	*ControlRequest_Call
 	//	*ControlRequest_Answer
 	//	*ControlRequest_Controllers
+	//	*ControlRequest_Command
 	Body isControlRequest_Body `protobuf_oneof:"body"`
 }
 
@@ -128,6 +129,13 @@ func (x *ControlRequest) GetControllers() *controllers.ControllerFrames {
 	return nil
 }
 
+func (x *ControlRequest) GetCommand() string {
+	if x, ok := x.GetBody().(*ControlRequest_Command); ok {
+		return x.Command
+	}
+	return ""
+}
+
 type isControlRequest_Body interface {
 	isControlRequest_Body()
 }
@@ -164,6 +172,14 @@ type ControlRequest_Controllers struct {
 	Controllers *controllers.ControllerFrames `protobuf:"bytes,6,opt,name=controllers,proto3,oneof"`
 }
 
+type ControlRequest_Command struct {
+	// Command delivers a console command, such as a line from the preview
+	// page, to the running mods as if the first connected human sent it from
+	// their game. A command the host cannot deliver comes back as a
+	// CommandFailed event.
+	Command string `protobuf:"bytes,7,opt,name=command,proto3,oneof"`
+}
+
 func (*ControlRequest_Reload) isControlRequest_Body() {}
 
 func (*ControlRequest_Roles) isControlRequest_Body() {}
@@ -175,6 +191,38 @@ func (*ControlRequest_Call) isControlRequest_Body() {}
 func (*ControlRequest_Answer) isControlRequest_Body() {}
 
 func (*ControlRequest_Controllers) isControlRequest_Body() {}
+
+func (*ControlRequest_Command) isControlRequest_Body() {}
+
+// CommandFailed reports a ControlRequest.command that no running mod took.
+type CommandFailed struct {
+	unknownFields []byte
+	// Line is the command.
+	Line string `protobuf:"bytes,1,opt,name=line,proto3" json:"line,omitempty"`
+	// Reason says why the command was not taken, such as that no player is in
+	// the game.
+	Reason string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+}
+
+func (x *CommandFailed) Reset() {
+	*x = CommandFailed{}
+}
+
+func (*CommandFailed) ProtoMessage() {}
+
+func (x *CommandFailed) GetLine() string {
+	if x != nil {
+		return x.Line
+	}
+	return ""
+}
+
+func (x *CommandFailed) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
 
 // ModCall calls one method of a service a running mod serves, on the game's
 // thread between frames. Only the controller can send it; no player can.
@@ -324,6 +372,8 @@ type HostEvent struct {
 	//	*HostEvent_Called
 	//	*HostEvent_ServiceCall
 	//	*HostEvent_ControllersWanted
+	//	*HostEvent_Paused
+	//	*HostEvent_CommandFailed
 	Body isHostEvent_Body `protobuf_oneof:"body"`
 }
 
@@ -445,6 +495,20 @@ func (x *HostEvent) GetControllersWanted() *controllers.ControllerWants {
 	return nil
 }
 
+func (x *HostEvent) GetPaused() *GamePaused {
+	if x, ok := x.GetBody().(*HostEvent_Paused); ok {
+		return x.Paused
+	}
+	return nil
+}
+
+func (x *HostEvent) GetCommandFailed() *CommandFailed {
+	if x, ok := x.GetBody().(*HostEvent_CommandFailed); ok {
+		return x.CommandFailed
+	}
+	return nil
+}
+
 type isHostEvent_Body interface {
 	isHostEvent_Body()
 }
@@ -531,6 +595,18 @@ type HostEvent_ControllersWanted struct {
 	ControllersWanted *controllers.ControllerWants `protobuf:"bytes,15,opt,name=controllers_wanted,json=controllersWanted,proto3,oneof"`
 }
 
+type HostEvent_Paused struct {
+	// Paused reports each time the game pauses or resumes, from the first
+	// world on. Until the first, the game is not paused.
+	Paused *GamePaused `protobuf:"bytes,17,opt,name=paused,proto3,oneof"`
+}
+
+type HostEvent_CommandFailed struct {
+	// CommandFailed reports a command the controller sent that no running
+	// mod took.
+	CommandFailed *CommandFailed `protobuf:"bytes,18,opt,name=command_failed,json=commandFailed,proto3,oneof"`
+}
+
 func (*HostEvent_Started) isHostEvent_Body() {}
 
 func (*HostEvent_Log) isHostEvent_Body() {}
@@ -560,6 +636,10 @@ func (*HostEvent_Called) isHostEvent_Body() {}
 func (*HostEvent_ServiceCall) isHostEvent_Body() {}
 
 func (*HostEvent_ControllersWanted) isHostEvent_Body() {}
+
+func (*HostEvent_Paused) isHostEvent_Body() {}
+
+func (*HostEvent_CommandFailed) isHostEvent_Body() {}
 
 // PlayerChat is a line a player said in chat, to everyone or to their team.
 type PlayerChat struct {
@@ -938,6 +1018,27 @@ func (x *UiChanged) GetChange() *ui.Change {
 		return x.Change
 	}
 	return nil
+}
+
+// GamePaused is whether the game is paused, by the pause a mod sets or by the
+// game's own, which holds the match clock.
+type GamePaused struct {
+	unknownFields []byte
+	// Paused is true while the game is paused.
+	Paused bool `protobuf:"varint,1,opt,name=paused,proto3" json:"paused,omitempty"`
+}
+
+func (x *GamePaused) Reset() {
+	*x = GamePaused{}
+}
+
+func (*GamePaused) ProtoMessage() {}
+
+func (x *GamePaused) GetPaused() bool {
+	if x != nil {
+		return x.Paused
+	}
+	return false
 }
 
 // ServiceReply supplies a host extension's answer for one mod. The controller
@@ -1348,6 +1449,36 @@ func (m *ControlRequest_Controllers) CloneOneofVT() isControlRequest_Body {
 	return m.CloneVT()
 }
 
+func (m *ControlRequest_Command) CloneVT() *ControlRequest_Command {
+	if m == nil {
+		return (*ControlRequest_Command)(nil)
+	}
+	r := new(ControlRequest_Command)
+	r.Command = m.Command
+	return r
+}
+
+func (m *ControlRequest_Command) CloneOneofVT() isControlRequest_Body {
+	return m.CloneVT()
+}
+
+func (m *CommandFailed) CloneVT() *CommandFailed {
+	if m == nil {
+		return (*CommandFailed)(nil)
+	}
+	r := new(CommandFailed)
+	r.Line = m.Line
+	r.Reason = m.Reason
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *CommandFailed) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
 func (m *ModCall) CloneVT() *ModCall {
 	if m == nil {
 		return (*ModCall)(nil)
@@ -1616,6 +1747,32 @@ func (m *HostEvent_ControllersWanted) CloneOneofVT() isHostEvent_Body {
 	return m.CloneVT()
 }
 
+func (m *HostEvent_Paused) CloneVT() *HostEvent_Paused {
+	if m == nil {
+		return (*HostEvent_Paused)(nil)
+	}
+	r := new(HostEvent_Paused)
+	r.Paused = protobuf_go_lite.CloneVTValue(m.Paused)
+	return r
+}
+
+func (m *HostEvent_Paused) CloneOneofVT() isHostEvent_Body {
+	return m.CloneVT()
+}
+
+func (m *HostEvent_CommandFailed) CloneVT() *HostEvent_CommandFailed {
+	if m == nil {
+		return (*HostEvent_CommandFailed)(nil)
+	}
+	r := new(HostEvent_CommandFailed)
+	r.CommandFailed = protobuf_go_lite.CloneVTValue(m.CommandFailed)
+	return r
+}
+
+func (m *HostEvent_CommandFailed) CloneOneofVT() isHostEvent_Body {
+	return m.CloneVT()
+}
+
 func (m *PlayerChat) CloneVT() *PlayerChat {
 	if m == nil {
 		return (*PlayerChat)(nil)
@@ -1806,6 +1963,22 @@ func (m *UiChanged) CloneVT() *UiChanged {
 }
 
 func (m *UiChanged) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *GamePaused) CloneVT() *GamePaused {
+	if m == nil {
+		return (*GamePaused)(nil)
+	}
+	r := new(GamePaused)
+	r.Paused = m.Paused
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *GamePaused) CloneMessageVT() protobuf_go_lite.CloneMessage {
 	return m.CloneVT()
 }
 
@@ -2069,6 +2242,46 @@ func (this *ControlRequest_Controllers) EqualVT(thatIface isControlRequest_Body)
 		return false
 	}
 	return true
+}
+
+func (this *ControlRequest_Command) EqualVT(thatIface isControlRequest_Body) bool {
+	that, ok := thatIface.(*ControlRequest_Command)
+	if !ok {
+		return false
+	}
+	if this == that {
+		return true
+	}
+	if this == nil && that != nil || this != nil && that == nil {
+		return false
+	}
+	if this.Command != that.Command {
+		return false
+	}
+	return true
+}
+
+func (this *CommandFailed) EqualVT(that *CommandFailed) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Line != that.Line {
+		return false
+	}
+	if this.Reason != that.Reason {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *CommandFailed) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*CommandFailed)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
 }
 
 func (this *ModCall) EqualVT(that *ModCall) bool {
@@ -2434,6 +2647,40 @@ func (this *HostEvent_ControllersWanted) EqualVT(thatIface isHostEvent_Body) boo
 	return true
 }
 
+func (this *HostEvent_Paused) EqualVT(thatIface isHostEvent_Body) bool {
+	that, ok := thatIface.(*HostEvent_Paused)
+	if !ok {
+		return false
+	}
+	if this == that {
+		return true
+	}
+	if this == nil && that != nil || this != nil && that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTImplicit(this.Paused, that.Paused, func() *GamePaused { return &GamePaused{} }) {
+		return false
+	}
+	return true
+}
+
+func (this *HostEvent_CommandFailed) EqualVT(thatIface isHostEvent_Body) bool {
+	that, ok := thatIface.(*HostEvent_CommandFailed)
+	if !ok {
+		return false
+	}
+	if this == that {
+		return true
+	}
+	if this == nil && that != nil || this != nil && that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTImplicit(this.CommandFailed, that.CommandFailed, func() *CommandFailed { return &CommandFailed{} }) {
+		return false
+	}
+	return true
+}
+
 func (this *PlayerChat) EqualVT(that *PlayerChat) bool {
 	if this == that {
 		return true
@@ -2699,6 +2946,26 @@ func (this *UiChanged) EqualVT(that *UiChanged) bool {
 
 func (this *UiChanged) EqualMessageVT(thatMsg any) bool {
 	that, ok := thatMsg.(*UiChanged)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *GamePaused) EqualVT(that *GamePaused) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Paused != that.Paused {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *GamePaused) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*GamePaused)
 	if !ok {
 		return false
 	}
@@ -2976,6 +3243,10 @@ func (x *ControlRequest) MarshalProtoJSON(s *json.MarshalState) {
 			s.WriteMoreIf(&wroteField)
 			s.WriteObjectField("controllers")
 			ov.Controllers.MarshalProtoJSON(s.WithField("controllers"))
+		case *ControlRequest_Command:
+			s.WriteMoreIf(&wroteField)
+			s.WriteObjectField("command")
+			s.WriteString(ov.Command)
 		}
 	}
 	s.WriteObjectEnd()
@@ -3049,12 +3320,67 @@ func (x *ControlRequest) UnmarshalProtoJSON(s *json.UnmarshalState) {
 			}
 			ov.Controllers = &controllers.ControllerFrames{}
 			ov.Controllers.UnmarshalProtoJSON(s.WithField("controllers", true))
+		case "command":
+			s.AddField("command")
+			ov := &ControlRequest_Command{}
+			x.Body = ov
+			ov.Command = s.ReadString()
 		}
 	})
 }
 
 // UnmarshalJSON unmarshals the ControlRequest from JSON.
 func (x *ControlRequest) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the CommandFailed message to JSON.
+func (x *CommandFailed) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Line != "" || s.HasField("line") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("line")
+		s.WriteString(x.Line)
+	}
+	if x.Reason != "" || s.HasField("reason") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("reason")
+		s.WriteString(x.Reason)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the CommandFailed to JSON.
+func (x *CommandFailed) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the CommandFailed message from JSON.
+func (x *CommandFailed) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "line":
+			s.AddField("line")
+			x.Line = s.ReadString()
+		case "reason":
+			s.AddField("reason")
+			x.Reason = s.ReadString()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the CommandFailed from JSON.
+func (x *CommandFailed) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
@@ -3310,6 +3636,14 @@ func (x *HostEvent) MarshalProtoJSON(s *json.MarshalState) {
 			s.WriteMoreIf(&wroteField)
 			s.WriteObjectField("controllersWanted")
 			ov.ControllersWanted.MarshalProtoJSON(s.WithField("controllersWanted"))
+		case *HostEvent_Paused:
+			s.WriteMoreIf(&wroteField)
+			s.WriteObjectField("paused")
+			ov.Paused.MarshalProtoJSON(s.WithField("paused"))
+		case *HostEvent_CommandFailed:
+			s.WriteMoreIf(&wroteField)
+			s.WriteObjectField("commandFailed")
+			ov.CommandFailed.MarshalProtoJSON(s.WithField("commandFailed"))
 		}
 	}
 	s.WriteObjectEnd()
@@ -3464,6 +3798,24 @@ func (x *HostEvent) UnmarshalProtoJSON(s *json.UnmarshalState) {
 			}
 			ov.ControllersWanted = &controllers.ControllerWants{}
 			ov.ControllersWanted.UnmarshalProtoJSON(s.WithField("controllers_wanted", true))
+		case "paused":
+			ov := &HostEvent_Paused{}
+			x.Body = ov
+			if s.ReadNil() {
+				ov.Paused = nil
+				return
+			}
+			ov.Paused = &GamePaused{}
+			ov.Paused.UnmarshalProtoJSON(s.WithField("paused", true))
+		case "command_failed", "commandFailed":
+			ov := &HostEvent_CommandFailed{}
+			x.Body = ov
+			if s.ReadNil() {
+				ov.CommandFailed = nil
+				return
+			}
+			ov.CommandFailed = &CommandFailed{}
+			ov.CommandFailed.UnmarshalProtoJSON(s.WithField("command_failed", true))
 		}
 	})
 }
@@ -4080,6 +4432,48 @@ func (x *UiChanged) UnmarshalProtoJSON(s *json.UnmarshalState) {
 
 // UnmarshalJSON unmarshals the UiChanged from JSON.
 func (x *UiChanged) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the GamePaused message to JSON.
+func (x *GamePaused) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Paused || s.HasField("paused") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("paused")
+		s.WriteBool(x.Paused)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the GamePaused to JSON.
+func (x *GamePaused) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the GamePaused message from JSON.
+func (x *GamePaused) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "paused":
+			s.AddField("paused")
+			x.Paused = s.ReadBool()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the GamePaused from JSON.
+func (x *GamePaused) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
@@ -4756,6 +5150,61 @@ func (m *ControlRequest_Controllers) MarshalToSizedBufferVT(dAtA []byte) (int, e
 	return len(dAtA) - i, nil
 }
 
+func (m *ControlRequest_Command) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *ControlRequest_Command) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	i = protobuf_go_lite.EncodeString(dAtA, i, m.Command)
+	i--
+	dAtA[i] = 0x3a
+	return len(dAtA) - i, nil
+}
+
+func (m *CommandFailed) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *CommandFailed) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *CommandFailed) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Reason) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Reason)
+		i--
+		dAtA[i] = 0x12
+	}
+	if len(m.Line) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Line)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
 func (m *ModCall) MarshalVT() (dAtA []byte, err error) {
 	if m == nil {
 		return nil, nil
@@ -5303,6 +5752,62 @@ func (m *HostEvent_ControllersWanted) MarshalToSizedBufferVT(dAtA []byte) (int, 
 	return len(dAtA) - i, nil
 }
 
+func (m *HostEvent_Paused) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *HostEvent_Paused) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	if m.Paused != nil {
+		size, err := m.Paused.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x1
+		i--
+		dAtA[i] = 0x8a
+	} else {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, 0)
+		i--
+		dAtA[i] = 0x1
+		i--
+		dAtA[i] = 0x8a
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *HostEvent_CommandFailed) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *HostEvent_CommandFailed) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	if m.CommandFailed != nil {
+		size, err := m.CommandFailed.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x1
+		i--
+		dAtA[i] = 0x92
+	} else {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, 0)
+		i--
+		dAtA[i] = 0x1
+		i--
+		dAtA[i] = 0x92
+	}
+	return len(dAtA) - i, nil
+}
+
 func (m *PlayerChat) MarshalVT() (dAtA []byte, err error) {
 	if m == nil {
 		return nil, nil
@@ -5810,6 +6315,43 @@ func (m *UiChanged) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	return len(dAtA) - i, nil
 }
 
+func (m *GamePaused) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *GamePaused) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *GamePaused) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Paused {
+		i = protobuf_go_lite.EncodeBool(dAtA, i, m.Paused)
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
 func (m *ServiceReply) MarshalVT() (dAtA []byte, err error) {
 	if m == nil {
 		return nil, nil
@@ -6281,6 +6823,28 @@ func (m *ControlRequest_Controllers) SizeVT() (n int) {
 	return n
 }
 
+func (m *ControlRequest_Command) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringValue(1, m.Command)
+	return n
+}
+
+func (m *CommandFailed) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Line)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Reason)
+	n += len(m.unknownFields)
+	return n
+}
+
 func (m *ModCall) SizeVT() (n int) {
 	if m == nil {
 		return 0
@@ -6559,6 +7123,36 @@ func (m *HostEvent_ControllersWanted) SizeVT() (n int) {
 	return n
 }
 
+func (m *HostEvent_Paused) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Paused != nil {
+		l = m.Paused.SizeVT()
+		n += protobuf_go_lite.SizeMessage(2, l)
+	} else {
+		n += 3
+	}
+	return n
+}
+
+func (m *HostEvent_CommandFailed) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.CommandFailed != nil {
+		l = m.CommandFailed.SizeVT()
+		n += protobuf_go_lite.SizeMessage(2, l)
+	} else {
+		n += 3
+	}
+	return n
+}
+
 func (m *PlayerChat) SizeVT() (n int) {
 	if m == nil {
 		return 0
@@ -6702,6 +7296,17 @@ func (m *UiChanged) SizeVT() (n int) {
 		l = m.Change.SizeVT()
 		n += protobuf_go_lite.SizeMessage(1, l)
 	}
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *GamePaused) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeBoolNonZero(1, m.Paused)
 	n += len(m.unknownFields)
 	return n
 }
@@ -6858,11 +7463,32 @@ func (x *ControlRequest) MarshalProtoText() string {
 		} else {
 			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.Controllers)
 		}
+	case *ControlRequest_Command:
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "command")
+		protobuf_go_lite.TextWriteString(&sb, body.Command)
 	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
 
 func (x *ControlRequest) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *CommandFailed) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "CommandFailed")
+	if x.Line != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "line")
+		protobuf_go_lite.TextWriteString(&sb, x.Line)
+	}
+	if x.Reason != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "reason")
+		protobuf_go_lite.TextWriteString(&sb, x.Reason)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *CommandFailed) String() string {
 	return x.MarshalProtoText()
 }
 
@@ -7044,6 +7670,20 @@ func (x *HostEvent) MarshalProtoText() string {
 			protobuf_go_lite.TextWriteTextMarshaler(&sb, &controllers.ControllerWants{})
 		} else {
 			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.ControllersWanted)
+		}
+	case *HostEvent_Paused:
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "paused")
+		if body.Paused == nil {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, &GamePaused{})
+		} else {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.Paused)
+		}
+	case *HostEvent_CommandFailed:
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "command_failed")
+		if body.CommandFailed == nil {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, &CommandFailed{})
+		} else {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.CommandFailed)
 		}
 	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
@@ -7272,6 +7912,20 @@ func (x *UiChanged) MarshalProtoText() string {
 }
 
 func (x *UiChanged) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *GamePaused) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "GamePaused")
+	if x.Paused != false {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "paused")
+		protobuf_go_lite.TextWriteBool(&sb, x.Paused)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *GamePaused) String() string {
 	return x.MarshalProtoText()
 }
 
@@ -7605,6 +8259,79 @@ func (m *ControlRequest) UnmarshalVT(dAtA []byte) error {
 				m.Body = &ControlRequest_Controllers{Controllers: v}
 			}
 			iNdEx = postIndex
+		case 7:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Command", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Body = &ControlRequest_Command{Command: v}
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *CommandFailed) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: CommandFailed: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: CommandFailed: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Line", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Line = v
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Reason", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Reason = v
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
@@ -8171,6 +8898,46 @@ func (m *HostEvent) UnmarshalVT(dAtA []byte) error {
 					return err
 				}
 				m.Body = &HostEvent_ControllersWanted{ControllersWanted: v}
+			}
+			iNdEx = postIndex
+		case 17:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Paused", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if oneof, ok := m.Body.(*HostEvent_Paused); ok {
+				if err := oneof.Paused.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+			} else {
+				v := &GamePaused{}
+				if err := v.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+				m.Body = &HostEvent_Paused{Paused: v}
+			}
+			iNdEx = postIndex
+		case 18:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field CommandFailed", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if oneof, ok := m.Body.(*HostEvent_CommandFailed); ok {
+				if err := oneof.CommandFailed.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+			} else {
+				v := &CommandFailed{}
+				if err := v.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+				m.Body = &HostEvent_CommandFailed{CommandFailed: v}
 			}
 			iNdEx = postIndex
 		default:
@@ -8937,6 +9704,59 @@ func (m *UiChanged) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *GamePaused) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: GamePaused: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: GamePaused: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Paused", wireType)
+			}
+			var v bool
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintBool(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Paused = bool(v)
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])

@@ -5,9 +5,11 @@
 #include <algorithm>
 #include <cctype>
 #include <chrono>
+#include <cstdlib>
 #include <format>
 #include <iostream>
 #include <memory>
+#include <ranges>
 #include <string_view>
 #include <utility>
 
@@ -24,6 +26,16 @@ namespace {
 // kFrameAllowance is the time a mod's frame may take before the mod skips
 // frames to repay it: half of a 64-tick frame.
 constexpr auto kFrameAllowance = std::chrono::milliseconds(8);
+
+// kFrameBudget is the part of the frame allowance the budgets share. A mod's
+// tasks stop at the budget and then each runs one more step, so the other
+// half of the allowance is the room for those steps, and a mod that paces
+// stays under the allowance instead of running to it.
+constexpr auto kFrameBudget = kFrameAllowance / 2;
+
+// kBudgetFloor is the least budget a frame carries, however many mods share
+// kFrameBudget.
+constexpr auto kBudgetFloor = std::chrono::milliseconds(1);
 
 // kShedLogPeriod is how often the log reports the frames a slow mod skipped.
 constexpr auto kShedLogPeriod = std::chrono::minutes(1);
@@ -108,6 +120,25 @@ void Untune(wasm::DefinitionUndo& undo) {
 }
 
 }  // namespace
+
+ModSet ModSet::FromEnvironment(const char* variable) {
+  ModSet set;
+  const char* value = std::getenv(variable);
+  if (value == nullptr) {
+    return set;
+  }
+
+  // Take "all", or each name between the commas.
+  for (const auto part : std::string_view(value) | std::views::split(',')) {
+    const std::string_view name(part.begin(), part.end());
+    if (name == "all") {
+      set.all = true;
+    } else if (!name.empty()) {
+      set.mods.emplace(name);
+    }
+  }
+  return set;
+}
 
 std::expected<std::unique_ptr<wasm::Instance>, std::string> WasmPlugin::Instantiate(
     std::span<const uint8_t> module) {
@@ -244,6 +275,13 @@ std::expected<void, std::string> WasmPlugin::Input(int32_t slot, std::string_vie
   const auto space = line.find(' ');
   const auto node = line.substr(0, space);
   const auto value = space == std::string_view::npos ? std::string_view() : line.substr(space + 1);
+  if (value.starts_with("d:")) {
+    if (auto document = ui_.Document(slot, node, value.substr(2), host_.documents,
+                                     wasm::UiDocuments::Clock::now())) {
+      static_cast<void>(mod_.UiDocument(*document));
+    }
+    return {};
+  }
   auto event = ui_.Input(slot, node, value);
   if (!event) {
     return std::unexpected(name_ + " " + event.error());
@@ -266,6 +304,59 @@ std::expected<void, std::string> WasmPlugin::Action(int32_t slot, std::string_vi
 
   // Deliver the press to the mod.
   static_cast<void>(mod_.UiPress(*event));
+  return {};
+}
+
+std::expected<void, std::string> WasmPlugin::GameAction(int32_t slot, std::string_view line) {
+  // Refuse an action the running mod's root does not follow.
+  if (!instance_) {
+    return std::unexpected(name_ + " is not running");
+  }
+  auto event = ui_.GameAction(slot, line);
+  if (!event) {
+    return std::unexpected(name_ + " " + event.error());
+  }
+  static_cast<void>(mod_.UiAction(*event));
+  return {};
+}
+
+std::expected<void, std::string> WasmPlugin::Overlay(int32_t slot, std::string_view line) {
+  // Refuse an overlay the running mod's root does not follow.
+  if (!instance_) {
+    return std::unexpected(name_ + " is not running");
+  }
+  auto event = ui_.Overlay(slot, line);
+  if (!event) {
+    return std::unexpected(name_ + " " + event.error());
+  }
+  static_cast<void>(mod_.UiOverlay(*event));
+  return {};
+}
+
+std::expected<void, std::string> WasmPlugin::Placement(int32_t slot, std::string_view line) {
+  // Refuse a placement the running mod's root does not follow.
+  if (!instance_) {
+    return std::unexpected(name_ + " is not running");
+  }
+  auto event = ui_.Placement(slot, line);
+  if (!event) {
+    return std::unexpected(name_ + " " + event.error());
+  }
+  static_cast<void>(mod_.UiPlacement(*event));
+  return {};
+}
+
+std::expected<void, std::string> WasmPlugin::Window(int32_t slot, std::string_view line) {
+  // Pass on a window only for a list the player's tree shows; the mod keeps
+  // the rows and answers by drawing the window.
+  if (!instance_) {
+    return std::unexpected(name_ + " is not running");
+  }
+  auto window = ui_.Window(slot, line);
+  if (!window) {
+    return std::unexpected(name_ + " " + window.error());
+  }
+  static_cast<void>(mod_.UiWindow(*window));
   return {};
 }
 
@@ -345,6 +436,7 @@ void WasmPlugin::Halt() {
   // Drop the movement, the subscriptions, the started service calls and
   // the game state.
   service_calls_.Drop();
+  workers_.clear();
   host_.Notify([&](WasmHostObserver& observer) { observer.Halted(name_); });
   movement_.reset();
   hero_slots_.clear();
@@ -355,6 +447,10 @@ void WasmPlugin::Halt() {
   // Reset every player's interface.
   ui::Change reset;
   reset.set_reset(true);
+  // Return outstanding documents before the forms and their ids disappear.
+  for (const auto& [slot, control] : ui_.DocumentControls()) {
+    host_.documents.Cancel(slot, control);
+  }
   for (const auto slot : ui_.Clear()) {
     ShowUi(slot, reset);
   }
@@ -565,6 +661,14 @@ void WasmPlugin::Observe(wasm::FrameEvent& frame) {
 }
 
 void WasmPlugin::Tick() {
+  // Tell the mod about each of its documents that ran out of time.
+  if (instance_) {
+    for (const auto& expired :
+         ui_.ExpireDocuments(host_.documents, wasm::UiDocuments::Clock::now())) {
+      static_cast<void>(mod_.UiDocument(expired));
+    }
+  }
+
   // A build that waited for the hold's release replaces the running one
   // outside the mod's own calls.
   if (waiting_ && !held_) {
@@ -634,6 +738,7 @@ void WasmPlugin::Tick() {
     Observe(frame);
     observe_.Add(std::chrono::steady_clock::now() - began);
   }
+  frame.set_budget_microseconds(FrameBudget());
   static_cast<void>(mod_.Frame(frame));
 
   // Charge a slow frame to the frames after it. The slowest frame keeps its
@@ -663,6 +768,21 @@ void WasmPlugin::Tick() {
     slowest_ = {};
     shed_logged_ = ended;
   }
+}
+
+uint32_t WasmPlugin::FrameBudget() const {
+  // A mod the flag leaves out gets none.
+  if (!host_.budgets.Selects(name_, slug_)) {
+    return 0;
+  }
+
+  // Share kFrameBudget among the mods that take frames, this one among
+  // them. The count walks a handful of mods once a frame.
+  const auto sharing = std::ranges::count_if(
+      host_.plugins, [](const auto& entry) { return entry.second->WantsFrames(); });
+  const auto share = std::max<std::chrono::microseconds>(
+      kBudgetFloor, kFrameBudget / std::max<std::ptrdiff_t>(sharing, 1));
+  return static_cast<uint32_t>(share.count());
 }
 
 void WasmPlugin::Stop() {

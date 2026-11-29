@@ -12,48 +12,59 @@ import (
 // Show replaces the interface the mod shows player with root. A player who
 // left and a mod that restarted show nothing until the next call.
 func Show(p mod.Player, root Node) bool {
-	v := viewOf(p)
+	v := lib.viewOf(p)
 	v.root = root
-	return draw(v)
+	return lib.draw(v)
 }
 
 // Hide removes the interface, the routes and the notices the mod shows player.
 func Hide(p mod.Player) bool {
-	delete(lib.views, p.Slot())
-	delete(lib.screens, p.Slot())
+	return lib.hide(p)
+}
+
+// hide applies the request to this library instance.
+func (l *library) hide(p mod.Player) bool {
+	delete(l.views, p.Slot())
+	l.retained.invalidate(p.Slot())
 	return send(p, &uipb.Change{Reset_: true})
 }
 
 // HideHud hides parts of the game's own HUD from player until the next call;
 // no parts shows them all again.
 func HideHud(p mod.Player, parts ...HudPart) bool {
-	v := viewOf(p)
+	v := lib.viewOf(p)
 	v.hud = v.hud[:0]
 	for _, part := range parts {
 		v.hud = append(v.hud, hudPart(part))
 	}
-	return draw(v)
+	return lib.draw(v)
 }
 
-// FreeCursor shows player's mouse cursor without Tab held while free is true,
-// so they can click the mod's panels, such as a pick screen; false gives the
-// mouse back to aiming. Each call with true shows the cursor again, even when
-// the player put it away with the game's own keys; a screen that changes
-// without a call leaves their choice be. The game does not stop the player's
-// shots, camera or movement while the cursor is up: a screen that must not
-// fire a weapon blocks the buttons it takes.
+// FreeCursor shows player's mouse cursor while free is true, so they can click
+// the mod's panels, such as a pick screen, without holding Tab. A false free
+// puts the cursor away and gives the mouse back to aiming. While the cursor is
+// up, a click on one of the mod's panels goes to that panel, and the hero does
+// not shoot. A click anywhere else fires the weapon, and the camera and
+// movement keep working. If the player should not shoot while the screen is up,
+// block the fire buttons with p.BlockInput, and release them when the screen
+// hides. Blocking cannot stop the camera turning or the hero walking, because
+// the game reads those from the mouse and movement axes, not from the buttons.
+// The player can also put the cursor away with the game's own keys. It then
+// stays away when the mod draws a new screen, until the next call with true
+// shows it again.
 func FreeCursor(p mod.Player, free bool) bool {
-	v := viewOf(p)
+	v := lib.viewOf(p)
 	v.cursor = free
 	if free {
 		v.asks++
 	}
-	return draw(v)
+	return lib.draw(v)
 }
 
 // CursorFree reports whether player's mouse cursor is up now, whether the mod
-// freed it with FreeCursor or the player did with the game's own keys. ok is
-// false while the player has no hero to read.
+// freed it with FreeCursor or the player freed it with the game's own keys. ok
+// is false while the player does not have a hero, because the game keeps the
+// cursor's state on the hero.
 func CursorFree(p mod.Player) (free, ok bool) {
 	// Read the flag from the player's hero.
 	pawn, err := p.Pawn()
@@ -73,9 +84,76 @@ func CursorFree(p mod.Player) (free, ok bool) {
 // replaces abilities answers here. Clicks reach the mod only while its screen
 // holds the player's HUD.
 func AbilityBarPresses(p mod.Player, onPress func(p mod.Player, slot int)) bool {
-	v := viewOf(p)
+	v := lib.viewOf(p)
 	v.bar = onPress
-	return draw(v)
+	return lib.draw(v)
+}
+
+// FollowAction calls onPhase with each phase of action, a game action such
+// as mod.GameActionScoreboard, each time player uses it, on whichever key
+// they bound it to: pressed once, then released or cancelled once. The game
+// still does what the action does. A press made while a stock overlay, such
+// as chat, the shop or the escape menu, has the player's input reports
+// nothing, and one held as such an overlay opens is cancelled. A nil onPhase
+// stops following. Actions reach the mod only while its screen holds the
+// player's HUD.
+func FollowAction(p mod.Player, action mod.GameAction, onPhase func(p mod.Player, phase mod.ActionPhase)) bool {
+	v := lib.viewOf(p)
+	if onPhase == nil {
+		delete(v.actions, action)
+	} else {
+		if v.actions == nil {
+			v.actions = map[mod.GameAction]func(mod.Player, mod.ActionPhase){}
+		}
+		v.actions[action] = onPhase
+	}
+	return lib.draw(v)
+}
+
+// FollowOverlay calls onChange with the stock overlay, such as
+// mod.OverlayChat, mod.OverlayShop or mod.OverlayEscapeMenu, that holds
+// player's input: first the current one, then each time a different one
+// takes it, or mod.OverlayNone as the game gets it back. When several are
+// open it names the first of chat, the shop, the build editor, the item
+// draft, a popup and the escape menu. A nil onChange stops following.
+func FollowOverlay(p mod.Player, onChange func(p mod.Player, overlay mod.Overlay)) bool {
+	v := lib.viewOf(p)
+	v.overlay = onChange
+	return lib.draw(v)
+}
+
+// Placement is where a player's screen places the interface, in layout
+// units from the screen's top left, where the screen is 1080 units tall.
+type Placement struct {
+	// Screen is the whole screen, at 0, 0.
+	Screen *mod.Bounds
+	// Hud is the HUD's frame: the screen, or the middle 16:9 of a wider
+	// screen whose player keeps the HUD there.
+	Hud *mod.Bounds
+	// Measured holds the box of each element whose Measure names it, once
+	// the screen has laid it out.
+	Measured map[string]*mod.Bounds
+}
+
+// FollowPlacement calls onPlace with where player's screen places the
+// interface: the whole placement first, then again each time any part of it
+// moves, such as when the player changes resolution or an element's layout
+// settles. Elements that share a Measure report one box. A nil onPlace stops
+// following.
+func FollowPlacement(p mod.Player, onPlace func(p mod.Player, placement Placement)) bool {
+	v := lib.viewOf(p)
+	v.placement = onPlace
+	return lib.draw(v)
+}
+
+// InHudFrame draws player's interface inside the HUD's frame instead of the
+// whole screen. The frame is the screen itself, except on a screen wider
+// than 16:9 where the player keeps the HUD in its middle 16:9, so an
+// interface aligned to the frame's edges lines up with the game's HUD.
+func InHudFrame(p mod.Player, on bool) bool {
+	v := lib.viewOf(p)
+	v.hudFrame = on
+	return lib.draw(v)
 }
 
 // AbilityDisplay shows viewer each row's abilities in place of the ones the
@@ -86,9 +164,9 @@ func AbilityBarPresses(p mod.Player, onPress func(p mod.Player, slot int)) bool 
 // ends. Rows match the Tab screen's by the player's name and else by the
 // hero's, so each row's player should have a hero.
 func AbilityDisplay(viewer mod.Player, rows ...AbilityRow) bool {
-	v := viewOf(viewer)
+	v := lib.viewOf(viewer)
 	v.display = slices.Clone(rows[:min(len(rows), maxDisplay)])
-	return draw(v)
+	return lib.draw(v)
 }
 
 // Sheet adds the style sheet at path in the mod's content styles directory,
@@ -97,6 +175,11 @@ func AbilityDisplay(viewer mod.Player, rows ...AbilityRow) bool {
 // '_', '-' and '.' in segments separated by '/', ending in ".css"; another
 // adds nothing and returns false.
 func Sheet(path string) bool {
+	return lib.sheet(path)
+}
+
+// sheet applies the request to this library instance.
+func (l *library) sheet(path string) bool {
 	// Refuse a path the renderer cannot load, and keep a sheet added before.
 	if !strings.HasSuffix(path, ".css") {
 		return false
@@ -106,14 +189,14 @@ func Sheet(path string) bool {
 			return false
 		}
 	}
-	if slices.Contains(lib.sheets, path) {
+	if slices.Contains(l.sheets, path) {
 		return true
 	}
 
 	// Redraw every interface with the new sheet.
-	lib.sheets = append(lib.sheets, path)
-	for _, v := range lib.views {
-		draw(v)
+	l.sheets = append(l.sheets, path)
+	for _, v := range l.views {
+		l.draw(v)
 	}
 	return true
 }
@@ -129,7 +212,7 @@ func Route(p mod.Player, name, value string) bool {
 	}
 
 	// Store the value in the route's place, or forget the route, and redraw.
-	v := viewOf(p)
+	v := lib.viewOf(p)
 	at := slices.IndexFunc(v.routes, func(r route) bool { return r.name == name })
 	switch {
 	case value == "" && at >= 0:
@@ -140,7 +223,7 @@ func Route(p mod.Player, name, value string) bool {
 	default:
 		v.routes = append(v.routes, route{name: name, data: value})
 	}
-	return draw(v)
+	return lib.draw(v)
 }
 
 // plainName reports whether name is letters, digits, '_', '-' and '.' alone.
@@ -165,34 +248,92 @@ func Toast(p mod.Player, text string) bool {
 
 // ToastFor shows player text in a notice for seconds, as Toast does.
 func ToastFor(p mod.Player, text string, seconds float64) bool {
+	return lib.toastFor(p, text, seconds)
+}
+
+// toastFor applies the request to this library instance.
+func (l *library) toastFor(p mod.Player, text string, seconds float64) bool {
 	// Add the notice, keeping only the newest few.
-	v := viewOf(p)
-	v.notices = append(v.notices, notice{id: lib.nextNotice, text: text, until: lib.now + seconds})
-	lib.nextNotice++
+	v := l.viewOf(p)
+	v.notices = append(v.notices, notice{id: l.nextNotice, text: text, until: l.now + seconds})
+	l.nextNotice++
 	if len(v.notices) > maxNotices {
 		v.notices = slices.Delete(v.notices, 0, len(v.notices)-maxNotices)
 	}
-	return draw(v)
+	return l.draw(v)
 }
 
 // Sound plays the game's sound event sound, such as "UI.ItemDraft.Start", in
 // player's game alone, once; seconds above 0 cuts it after that long, keeping
 // only its start. It plays with the next screen the player reads, and not at
 // all if the player reads it only after the mod's next few sounds.
+// PlayTimeline times a run of sounds, such as a wheel's ticks.
 func Sound(p mod.Player, sound string, seconds float32) bool {
-	return SoundAfter(p, sound, 0, seconds)
+	return lib.sound(p, sound, seconds)
 }
 
-// SoundAfter plays sound as Sound does, delay seconds after the player's game
-// reads it, so one draw can time a run of sounds, such as a wheel's ticks. It
-// does not play if the mod clears its interface first.
-func SoundAfter(p mod.Player, sound string, delay, seconds float32) bool {
+// sound applies the request to this library instance.
+func (l *library) sound(p mod.Player, sound string, seconds float32) bool {
 	// Add the sound, keeping only the newest few.
-	v := viewOf(p)
-	v.cues = append(v.cues, &uipb.Cue{Number: lib.nextCue, Sound: sound, Seconds: seconds, Delay: delay})
-	lib.nextCue++
+	v := l.viewOf(p)
+	v.cues = append(v.cues, &uipb.Cue{Number: l.nextCue, Sound: sound, Seconds: seconds})
+	l.nextCue++
 	if len(v.cues) > maxCues {
 		v.cues = slices.Delete(v.cues, 0, len(v.cues)-maxCues)
 	}
-	return draw(v)
+	return l.draw(v)
+}
+
+// PlayTimeline starts timeline id in player's interface, or starts it again
+// from its start, taking back the looks its last run gave. A finished
+// timeline keeps its last looks until it is played again or cancelled. A
+// renderer that reloads mid-run shows the run's last looks and plays none of
+// its sounds.
+func PlayTimeline(p mod.Player, id string, t Timeline) bool {
+	return lib.playTimeline(p, id, t)
+}
+
+// playTimeline applies the request to this library instance.
+func (l *library) playTimeline(p mod.Player, id string, t Timeline) bool {
+	// Encode the run, numbered after every earlier one.
+	wire := &uipb.Timeline{Id: id, Run: l.nextRun}
+	l.nextRun++
+	if t.Game {
+		wire.Clock = uipb.TimelineClock_TIMELINE_CLOCK_GAME
+	}
+	for _, step := range t.Steps {
+		wire.Steps = append(wire.Steps, &uipb.TimelineStep{
+			At:      step.At,
+			Measure: step.Measure,
+			Classes: classes(step.Class),
+			Style:   wireStyle(step.Style),
+			Sound:   step.Sound,
+			Seconds: step.Seconds,
+		})
+	}
+
+	// Replace the timeline of that id, or add it.
+	v := l.viewOf(p)
+	at := slices.IndexFunc(v.timelines, func(each *uipb.Timeline) bool { return each.Id == id })
+	if at < 0 {
+		v.timelines = append(v.timelines, wire)
+	} else {
+		v.timelines[at] = wire
+	}
+	return l.draw(v)
+}
+
+// CancelTimeline stops timeline id in player's interface, taking back its
+// looks and playing none of its sounds still to come.
+func CancelTimeline(p mod.Player, id string) bool {
+	// Find the presentation currently kept for this player.
+	v := lib.viewOf(p)
+	at := slices.IndexFunc(v.timelines, func(each *uipb.Timeline) bool { return each.Id == id })
+	if at < 0 {
+		return true
+	}
+
+	// Remove the presentation and redraw the retained view.
+	v.timelines = slices.Delete(v.timelines, at, at+1)
+	return lib.draw(v)
 }

@@ -35,10 +35,27 @@
 #include "wasm/service_calls.h"
 #include "wasm/settings.h"
 #include "wasm/ui.h"
+#include "wasm/worker.h"
 
 namespace modlock::wasm {
 
 class WasmPlugin;
+
+// ModSet selects the mods a host feature applies to, from an environment
+// variable: "all", or mod names or slugs separated by commas. Unset or empty
+// selects none, so the feature stays off unless someone asks for it.
+struct ModSet {
+  bool all = false;
+  std::set<std::string, std::less<>> mods;
+
+  // FromEnvironment reads the variable named variable.
+  static ModSet FromEnvironment(const char* variable);
+
+  // Selects reports whether the mod named name or built as slug is selected.
+  bool Selects(std::string_view name, std::string_view slug) const {
+    return all || mods.contains(name) || mods.contains(slug);
+  }
+};
 
 // Mods is what a host's mods share: the runtime, the interpreter modules'
 // directory, the game's services, the observers and the running mods by name.
@@ -46,6 +63,7 @@ struct Mods {
   wasm::Runtime runtime;
   std::filesystem::path interpreters;
   wasm::GameServices game;
+  wasm::UiDocuments documents;
   std::vector<WasmHostObserver*> observers;
   std::map<std::string, WasmPlugin*, std::less<>> plugins;
   // extensions holds the services the host provides, by name.
@@ -63,6 +81,14 @@ struct Mods {
   // files holds a directory per mod for the files mods write, or is empty
   // when the host keeps none.
   std::filesystem::path files;
+  // budgets selects the mods whose frames carry a budget, from
+  // MODLOCK_FRAME_BUDGET. A mod it leaves out gets frames without one, so
+  // its library's tasks run to their end in the frame they resume.
+  ModSet budgets = ModSet::FromEnvironment("MODLOCK_FRAME_BUDGET");
+  // workers selects the mods that may start workers, from MODLOCK_WORKERS.
+  // A call to kWorkerService from any other mod finds no provider, and its
+  // library runs the work inline instead.
+  ModSet workers = ModSet::FromEnvironment("MODLOCK_WORKERS");
   // roles holds each mod's roles table by mod name, the empty name serving
   // every mod without its own, and roles_revision counts their changes.
   std::map<std::string, players::RolesTable, std::less<>> roles;
@@ -188,6 +214,9 @@ class WasmPlugin final : public Plugin {
   // Held reports whether the running instance keeps itself through reloads.
   bool Held() const { return held_; }
 
+  // WantsFrames reports whether a running instance takes frame events.
+  bool WantsFrames() const { return wants_.frames() && instance_; }
+
   // Handoff replaces the handoff state for the game, or for the player in
   // slot when slot is set: what the running build hands the next one. It
   // outlives instances, so a reload reads it back, but lives only in memory:
@@ -244,8 +273,34 @@ class WasmPlugin final : public Plugin {
   // reads them.
   std::expected<void, std::string> Action(int32_t slot, std::string_view line);
 
+  // GameAction delivers a phase of a game action the mod's root follows for
+  // the player in slot: line is the action and the phase as
+  // UiTrees::GameAction reads them.
+  std::expected<void, std::string> GameAction(int32_t slot, std::string_view line);
+
+  // Overlay delivers the stock overlay that now holds the input of the
+  // player in slot, while the mod's root follows overlays: line is the
+  // overlay as UiTrees::Overlay reads it.
+  std::expected<void, std::string> Overlay(int32_t slot, std::string_view line);
+
+  // Placement delivers where the game of the player in slot placed the
+  // mod's interface, while the mod's root follows placement: line is the
+  // report as UiTrees::Placement reads it.
+  std::expected<void, std::string> Placement(int32_t slot, std::string_view line);
+
+  // Window passes on the run of a list's rows the renderer of the player in
+  // slot asks for, to the program that keeps the rows: line is the request
+  // as UiTrees::Window reads it.
+  std::expected<void, std::string> Window(int32_t slot, std::string_view line);
+
   // Serve delivers one call to a service the mod serves and returns its answer.
   std::expected<std::string, std::string> Serve(const wasm::ServiceCall& call);
+
+  // Command offers the mod a console command the player in slot sent, a
+  // press of one of its buttons included, and reports whether the mod took
+  // it. The game's own commands reach it through the engine; the host's
+  // controller sends others in the player's name.
+  bool Command(int32_t slot, std::string_view line);
 
   // Log writes one line to the server log under the mod's name.
   void Log(std::string_view text);
@@ -257,9 +312,16 @@ class WasmPlugin final : public Plugin {
   std::expected<wasm::ServiceReply, std::string> CallService(const wasm::ServiceCall& call);
 
   // StartServiceCall starts the mod's call to a service the host provides,
-  // which a later frame ends with a ServiceReplied event.
+  // which a later frame ends with a ServiceReplied event. The service
+  // kWorkerService is the mod's own compute worker: the call's method names
+  // the file of the worker's script and its payload is the request.
   std::expected<wasm::ServiceCallStarted, std::string> StartServiceCall(
       const wasm::StartServiceCallRequest& request);
+
+  // PostToWorker hands payload to the worker that runs script, a file of the
+  // mod, starting that worker on its first request, and ends reply with its
+  // answer.
+  void PostToWorker(const std::string& script, std::string payload, WasmReply reply);
 
   // PlayerSetting returns the value of the setting named key for the player
   // in slot: the kept value while the manifest still accepts it, and the
@@ -305,6 +367,10 @@ class WasmPlugin final : public Plugin {
   bool Start() override;
   void Tick() override;
   void Stop() override;
+
+  // FrameBudget returns the budget of this mod's frames in microseconds, or
+  // zero when the flag leaves the mod out.
+  uint32_t FrameBudget() const;
 
  private:
   // Begin starts the mod and learns which events it consumes, reporting
@@ -400,7 +466,6 @@ class WasmPlugin final : public Plugin {
   // Steer delivers last frame's landings and gives the movement model this
   // frame's heroes.
   void Steer();
-  bool Command(int32_t slot, std::string_view line);
   // Chat delivers one chat line to a mod that asked for chat.
   void Chat(const gameinterop::NativeChatHook::Message& line);
   // Ping offers one player's ping to a mod that asked for pings, reports
@@ -584,6 +649,10 @@ class WasmPlugin final : public Plugin {
   // service_calls_ holds the running instance's started service calls until
   // a frame delivers their ends.
   wasm::ServiceCalls service_calls_;
+
+  // workers_ holds the instance's compute workers by the file of their
+  // script, started by the first call that names it.
+  std::map<std::string, std::unique_ptr<wasm::Worker>> workers_;
 
   // calls_ counts the mod's host calls since calls_reported_, the last time
   // they went to the observers.

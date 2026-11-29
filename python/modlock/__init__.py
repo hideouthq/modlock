@@ -728,6 +728,15 @@ _CameraParam: dict[Any, Any] = {
 }
 
 
+# _Frame maps each Frame to its number and back.
+_Frame: dict[Any, Any] = {
+    0: "screen",
+    "screen": 0,
+    1: "hud",
+    "hud": 1,
+}
+
+
 # _ClockFormat maps each ClockFormat to its number and back.
 _ClockFormat: dict[Any, Any] = {
     0: "minutes",
@@ -736,6 +745,15 @@ _ClockFormat: dict[Any, Any] = {
     "seconds": 1,
     2: "tenths",
     "tenths": 2,
+}
+
+
+# _TimelineClock maps each TimelineClock to its number and back.
+_TimelineClock: dict[Any, Any] = {
+    0: "wall",
+    "wall": 0,
+    1: "game",
+    "game": 1,
 }
 
 
@@ -775,6 +793,53 @@ _HeroLook: dict[Any, Any] = {
 }
 
 
+# GameAction is one of the game's own bound actions a mod may follow.
+type GameAction = Literal["scoreboard", "extra_info"]
+_GameAction: dict[Any, Any] = {
+    1: "scoreboard",
+    "scoreboard": 1,
+    2: "extra_info",
+    "extra_info": 2,
+}
+
+
+# ActionPhase is where a press stands: of a game action, or of a range's
+# handle.
+type ActionPhase = Literal["pressed", "released", "cancelled", "moved"]
+_ActionPhase: dict[Any, Any] = {
+    1: "pressed",
+    "pressed": 1,
+    2: "released",
+    "released": 2,
+    3: "cancelled",
+    "cancelled": 3,
+    4: "moved",
+    "moved": 4,
+}
+
+
+# Overlay names the stock interface that holds the player's input. When
+# several are open, the renderer names the first of chat, the shop, the
+# build editor, the item draft, a popup and the escape menu.
+type Overlay = Literal["none", "chat", "shop", "builds", "item_draft", "popup", "escape_menu"]
+_Overlay: dict[Any, Any] = {
+    0: "none",
+    "none": 0,
+    1: "chat",
+    "chat": 1,
+    2: "shop",
+    "shop": 2,
+    3: "builds",
+    "builds": 3,
+    4: "item_draft",
+    "item_draft": 4,
+    5: "popup",
+    "popup": 5,
+    6: "escape_menu",
+    "escape_menu": 6,
+}
+
+
 # _HudPart maps each HudPart to its number and back.
 _HudPart: dict[Any, Any] = {
     1: "level_up",
@@ -807,6 +872,36 @@ _HudPart: dict[Any, Any] = {
     "inventory": 14,
     15: "crosshair",
     "crosshair": 15,
+    16: "cast_failed",
+    "cast_failed": 16,
+    17: "event_indicators",
+    "event_indicators": 17,
+    18: "status_indicators",
+    "status_indicators": 18,
+    19: "kill_feed",
+    "kill_feed": 19,
+    20: "objectives",
+    "objectives": 20,
+    21: "hints",
+    "hints": 21,
+    22: "offscreen_attackers",
+    "offscreen_attackers": 22,
+    23: "damaged_target",
+    "damaged_target": 23,
+    24: "damage_report",
+    "damage_report": 24,
+    25: "testing_tools",
+    "testing_tools": 25,
+    26: "playtest_notice",
+    "playtest_notice": 26,
+    27: "shop_prompt",
+    "shop_prompt": 27,
+    28: "unit_markers",
+    "unit_markers": 28,
+    29: "flex_slot_notice",
+    "flex_slot_notice": 29,
+    30: "ability_reminders",
+    "ability_reminders": 30,
 }
 
 
@@ -830,6 +925,27 @@ _Kind: dict[Any, Any] = {
     "input": 7,
     8: "avatar",
     "avatar": 8,
+    9: "menu",
+    "menu": 9,
+    10: "menu_close",
+    "menu_close": 10,
+    11: "document_input",
+    "document_input": 11,
+    12: "document_output",
+    "document_output": 12,
+    13: "list",
+    "list": 13,
+}
+
+
+# _MenuMode maps each MenuMode to its number and back.
+_MenuMode: dict[Any, Any] = {
+    0: "manual",
+    "manual": 0,
+    1: "toggle",
+    "toggle": 1,
+    2: "hold",
+    "hold": 2,
 }
 
 
@@ -957,6 +1073,20 @@ _Align: dict[Any, Any] = {
     "center": 1,
     2: "end",
     "end": 2,
+}
+
+
+# DocumentFailure says why a document input's submission did not arrive.
+type DocumentFailure = Literal["too_large", "expired", "cancelled", "malformed"]
+_DocumentFailure: dict[Any, Any] = {
+    1: "too_large",
+    "too_large": 1,
+    2: "expired",
+    "expired": 2,
+    3: "cancelled",
+    "cancelled": 3,
+    4: "malformed",
+    "malformed": 4,
 }
 
 
@@ -1441,6 +1571,27 @@ class ScreenTiming:
     hold: float | None = None
     # fade_out is the time the effect takes to end.
     fade_out: float | None = None
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
+class CueRule:
+    """CueRule keeps one particle or sound the server starts from chosen players.
+    The event that caused the cue still resolves; only who sees or hears it
+    changes. A cue a player's own client predicts, such as their own parry,
+    never comes from the server, so no rule reaches it.
+    """
+
+    # sound is a game sound event's name, such as player.melee.parry.shared.
+    # A rule names a sound or a particle, never both.
+    sound: str | None = None
+    # particle_id is a particle system's 64-bit resource name, as the game sends
+    # it in a particle create.
+    particle_id: int | None = None
+    # source is the handle of the entity the cue plays on; unset matches any.
+    source: int | None = None
+    # viewers are the player slots that do not get the cue; empty means every
+    # player.
+    viewers: list[int] = dataclasses.field(default_factory=lambda: list[int]())
 
 
 # FieldValue is one field's value. The host accepts any numeric case for a
@@ -2434,6 +2585,26 @@ class BotOptions:
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
+class UiWindowEvent:
+    """UiWindowEvent is the run of a list's rows a player's renderer asks for:
+    those near the list's visible box, which it draws as the player scrolls.
+    The mod answers by drawing the list with that window's rows. A list the
+    renderer has not asked about yet shows its first 50 rows.
+    """
+
+    # player is the player whose screen this is.
+    player: Player
+    # node is the list node's id.
+    node: str = ""
+    # first is the place of the first row, and count the number of rows, at
+    # most 256.
+    first: int = 0
+    count: int = 0
+    # focus is the key of the row that has the focus, or empty for none.
+    focus: str = ""
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
 class Wheel:
     """Wheel reports one wheel step over a slider, anchored to its pointer position."""
 
@@ -2441,6 +2612,23 @@ class Wheel:
     delta: float = 0.0
     # fraction is the pointer's horizontal position, bounded from 0 to 1.
     fraction: float = 0.0
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
+class RangeEvent:
+    """RangeEvent reports the player's hold on one handle of a range."""
+
+    # phase is PRESSED as the player takes the handle, MOVED as it goes,
+    # RELEASED as they let go, and CANCELLED when a stock overlay or the
+    # menu's closing ended the hold, which puts the handles back where they
+    # were, so a mod showing the moves shows its own values again.
+    phase: ActionPhase | None = None
+    # handle is the name of the handle the player holds.
+    handle: str = ""
+    # values are every handle's value in order, on a move or a release: the
+    # host clamps each to the range and its step, and refuses values out of
+    # order.
+    values: list[float] = dataclasses.field(default_factory=lambda: list[float]())
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -2473,7 +2661,109 @@ class UiInputEvent:
     # node is the id of the input.
     node: str = ""
     # value is the input's new value, in the kind its control holds.
-    value: str | float | bool | int | Wheel | None = None
+    value: str | float | bool | int | Wheel | RangeEvent | None = None
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
+class UiDocumentEvent:
+    """UiDocumentEvent ends one submission from a player's document input: the
+    whole document, or why it did not arrive.
+    """
+
+    # player is the player who submitted.
+    player: Player
+    # node is the id of the document input.
+    node: str = ""
+    # result is the submission's outcome.
+    result: DocumentDelivered | DocumentFailed | None = None
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
+class DocumentDelivered:
+    """DocumentDelivered is a submission that arrived whole."""
+
+    # text is the document the player submitted, at most 262,144 UTF-8 bytes.
+    text: str = ""
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
+class DocumentFailed:
+    """DocumentFailed is a submission that ended without its document."""
+
+    # reason says why it ended.
+    reason: DocumentFailure | None = None
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
+class UiActionEvent:
+    """UiActionEvent reports one phase of a game action the mod's root follows.
+    Each press reaches the mod once as pressed, then once as released or
+    cancelled.
+    """
+
+    # player is the player who pressed.
+    player: Player
+    # action is the game action.
+    action: GameAction | None = None
+    # phase is where the press stands.
+    phase: ActionPhase | None = None
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
+class UiOverlayEvent:
+    """UiOverlayEvent reports the stock overlay that now holds a player's input,
+    to a mod whose root follows overlays.
+    """
+
+    # player is the player whose input moved.
+    player: Player
+    # overlay is the overlay that holds it, or OVERLAY_NONE.
+    overlay: Overlay | None = None
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
+class Bounds:
+    """Bounds is a box on a player's screen in layout units, the units of a
+    style's pixels, measured from the screen's top left corner. The screen is
+    1080 layout units tall at every resolution.
+    """
+
+    # x is the box's left edge.
+    x: int = 0
+    # y is the box's top edge.
+    y: int = 0
+    # width is the box's width.
+    width: int = 0
+    # height is the box's height.
+    height: int = 0
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
+class UiPlacementEvent:
+    """UiPlacementEvent reports where a player's screen places a mod's
+    interface, to a mod whose root follows placement. Each event holds the
+    whole placement.
+    """
+
+    # player is the player whose screen this is.
+    player: Player
+    # screen is the whole screen, at the origin.
+    screen: Bounds
+    # hud is the frame the game lays its own HUD out in.
+    hud: Bounds
+    # measured holds the bounds of each node the tree names with measure,
+    # once the renderer has laid it out, in the order of their names.
+    measured: list[Measured] = dataclasses.field(default_factory=lambda: list[Measured]())
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
+class Measured:
+    """Measured is the bounds of the node a tree names with measure."""
+
+    # name is the node's measure.
+    name: str = ""
+    # bounds is where the screen laid the node out.
+    bounds: Bounds
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -2549,6 +2839,11 @@ class FrameEvent:
     # controllers holds each watched player's controllers in every frame, with
     # the presses and releases since the mod's previous frame.
     controllers: list[PlayerControllers] = dataclasses.field(default_factory=lambda: list[PlayerControllers]())
+    # budget_microseconds is the time this frame may take, counted from when the
+    # mod receives it, or zero when the host gives the mod no budget. A mod's
+    # library resumes its tasks until the budget runs out and leaves the rest
+    # for the next frame.
+    budget_microseconds: int = 0
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -3134,12 +3429,12 @@ class Player:
         has or else a random one. team is 2 or 3; without one the player
         keeps their hero's team or joins the side with fewer heroes.
 
-        The hero appears on a later frame, and on_spawn hears of it. The
-        library asks the game again until the player has the seat, and once
-        more after the player changes hero, so a call before the game is
-        ready is not lost. Seating the player again replaces the seat, and it
-        ends when they leave. It returns False when nobody holds the player's
-        slot."""
+        The hero spawns on a later frame and triggers on_spawn. The library
+        retries the assignment until the player is seated, and reapplies it if
+        the player changes hero, so a call made before the game is ready is not
+        lost. Calling seat again replaces the previous assignment, and the
+        assignment clears when the player leaves. Returns False if the player
+        slot is empty."""
         held = connection(self)
         if held is None:
             return False
@@ -3745,6 +4040,21 @@ _SCHEMA: wire.Schema = {
         None,
         [
             wire.Field(1, "concepts", "string", repeated=True),
+        ],
+    ),
+    "CueRule": (
+        CueRule,
+        [
+            wire.Field(1, "sound", "string", optional=True),
+            wire.Field(2, "particle_id", "fixed64", optional=True),
+            wire.Field(3, "source", "uint32", optional=True),
+            wire.Field(4, "viewers", "int32", repeated=True),
+        ],
+    ),
+    "HideCuesRequest": (
+        None,
+        [
+            wire.Field(1, "rules", "message", repeated=True, message="CueRule"),
         ],
     ),
     "SilencePlayerVoiceRequest": (
@@ -5049,6 +5359,7 @@ _SCHEMA: wire.Schema = {
             wire.Field(20, "slider", "message", oneof="input", message="Slider"),
             wire.Field(21, "toggle", "message", oneof="input", message="Toggle"),
             wire.Field(22, "dropdown", "message", oneof="input", message="Dropdown"),
+            wire.Field(53, "range", "message", oneof="input", message="Range"),
             wire.Field(23, "token", "string"),
             wire.Field(24, "variables", "message", repeated=True, message="Node_VariablesEntry"),
             wire.Field(25, "steam_id", "fixed64"),
@@ -5060,14 +5371,88 @@ _SCHEMA: wire.Schema = {
             wire.Field(31, "free_cursor", "bool"),
             wire.Field(33, "free_cursor_asks", "uint32"),
             wire.Field(36, "cues", "message", repeated=True, message="Cue"),
+            wire.Field(56, "timelines", "message", repeated=True, message="Timeline"),
             wire.Field(37, "ability_bar_presses", "bool"),
             wire.Field(38, "ability_display", "message", repeated=True, message="AbilityRow"),
             wire.Field(39, "clock", "message", message="Clock"),
             wire.Field(40, "hide_in_chat", "bool"),
             wire.Field(41, "speaking", "string"),
+            wire.Field(42, "menu", "message", message="Menu"),
+            wire.Field(43, "document_input", "message", message="DocumentInput"),
+            wire.Field(44, "document_text", "string"),
+            wire.Field(45, "game_actions", "enum", repeated=True, enum=_GameAction),
+            wire.Field(49, "follows_overlay", "bool"),
+            wire.Field(46, "focus_order", "uint32"),
+            wire.Field(47, "initial_focus", "bool"),
+            wire.Field(48, "submits", "bool"),
+            wire.Field(50, "measure", "string"),
+            wire.Field(51, "frame", "enum", enum=_Frame),
+            wire.Field(52, "follows_placement", "bool"),
+            wire.Field(54, "bindings", "message", repeated=True, message="Binding"),
+            wire.Field(55, "list", "message", message="List"),
         ],
     ),
     "Node_VariablesEntry": (
+        None,
+        [
+            wire.Field(1, "key", "string"),
+            wire.Field(2, "value", "string"),
+        ],
+    ),
+    "List": (
+        None,
+        [
+            wire.Field(1, "row", "message", repeated=True, message="Node"),
+            wire.Field(2, "row_height", "float"),
+            wire.Field(3, "first", "uint32"),
+            wire.Field(4, "total", "uint32"),
+            wire.Field(5, "rows", "message", repeated=True, message="Row"),
+            wire.Field(6, "focus_style", "message", message="Style"),
+            wire.Field(7, "selected_style", "message", message="Style"),
+            wire.Field(8, "selected", "string"),
+            wire.Field(9, "focus", "string"),
+            wire.Field(10, "focus_at", "uint32", optional=True),
+        ],
+    ),
+    "Row": (
+        None,
+        [
+            wire.Field(1, "key", "string"),
+            wire.Field(4, "fields", "message", repeated=True, message="Row_FieldsEntry"),
+        ],
+    ),
+    "Row_FieldsEntry": (
+        None,
+        [
+            wire.Field(1, "key", "string"),
+            wire.Field(2, "value", "string"),
+        ],
+    ),
+    "UiWindowEvent": (
+        UiWindowEvent,
+        [
+            wire.Field(1, "player", "int32", cls=Player, key="slot"),
+            wire.Field(2, "node", "string"),
+            wire.Field(3, "first", "uint32"),
+            wire.Field(4, "count", "uint32"),
+            wire.Field(5, "focus", "string"),
+        ],
+    ),
+    "Binding": (
+        None,
+        [
+            wire.Field(1, "panel", "string"),
+            wire.Field(2, "text", "string", optional=True),
+            wire.Field(3, "visible", "bool", optional=True),
+            wire.Field(4, "press", "bool"),
+            wire.Field(5, "token", "string", optional=True),
+            wire.Field(6, "variables", "message", repeated=True, message="Binding_VariablesEntry"),
+            wire.Field(7, "classes", "string", repeated=True),
+            wire.Field(8, "style", "message", message="Style"),
+            wire.Field(9, "image", "string", optional=True),
+        ],
+    ),
+    "Binding_VariablesEntry": (
         None,
         [
             wire.Field(1, "key", "string"),
@@ -5108,7 +5493,43 @@ _SCHEMA: wire.Schema = {
             wire.Field(1, "number", "uint32"),
             wire.Field(2, "sound", "string"),
             wire.Field(3, "seconds", "float"),
-            wire.Field(4, "delay", "float"),
+        ],
+    ),
+    "Timeline": (
+        None,
+        [
+            wire.Field(1, "id", "string"),
+            wire.Field(2, "run", "uint32"),
+            wire.Field(4, "clock", "enum", enum=_TimelineClock),
+            wire.Field(5, "steps", "message", repeated=True, message="TimelineStep"),
+        ],
+    ),
+    "TimelineStep": (
+        None,
+        [
+            wire.Field(1, "at", "float"),
+            wire.Field(2, "measure", "string"),
+            wire.Field(3, "classes", "string", repeated=True),
+            wire.Field(4, "style", "message", message="Style"),
+            wire.Field(5, "sound", "string"),
+            wire.Field(6, "seconds", "float"),
+        ],
+    ),
+    "Menu": (
+        None,
+        [
+            wire.Field(1, "mode", "enum", enum=_MenuMode),
+            wire.Field(2, "open_label", "string"),
+            wire.Field(3, "open_request", "uint32"),
+            wire.Field(4, "priority", "int32"),
+        ],
+    ),
+    "DocumentInput": (
+        None,
+        [
+            wire.Field(1, "placeholder", "string"),
+            wire.Field(2, "submit_label", "string"),
+            wire.Field(3, "control", "uint64"),
         ],
     ),
     "TextEntry": (
@@ -5147,6 +5568,30 @@ _SCHEMA: wire.Schema = {
         [
             wire.Field(1, "options", "string", repeated=True),
             wire.Field(2, "selected", "uint32"),
+        ],
+    ),
+    "Range": (
+        None,
+        [
+            wire.Field(1, "handles", "message", repeated=True, message="RangeHandle"),
+            wire.Field(2, "min", "float"),
+            wire.Field(3, "max", "float"),
+            wire.Field(4, "step", "float"),
+        ],
+    ),
+    "RangeHandle": (
+        None,
+        [
+            wire.Field(1, "name", "string"),
+            wire.Field(2, "value", "float"),
+        ],
+    ),
+    "RangeEvent": (
+        RangeEvent,
+        [
+            wire.Field(1, "phase", "enum", enum=_ActionPhase),
+            wire.Field(2, "handle", "string"),
+            wire.Field(3, "values", "float", repeated=True),
         ],
     ),
     "Cycle": (
@@ -5335,6 +5780,69 @@ _SCHEMA: wire.Schema = {
             wire.Field(5, "on", "bool", oneof="value"),
             wire.Field(6, "choice", "uint32", oneof="value"),
             wire.Field(7, "wheel", "message", oneof="value", message="Wheel"),
+            wire.Field(8, "range", "message", oneof="value", message="RangeEvent"),
+            wire.Field(9, "row", "string", oneof="value"),
+        ],
+    ),
+    "UiDocumentEvent": (
+        UiDocumentEvent,
+        [
+            wire.Field(1, "player", "int32", cls=Player, key="slot"),
+            wire.Field(2, "node", "string"),
+            wire.Field(3, "delivered", "message", oneof="result", message="DocumentDelivered"),
+            wire.Field(4, "failed", "message", oneof="result", message="DocumentFailed"),
+        ],
+    ),
+    "DocumentDelivered": (
+        DocumentDelivered,
+        [
+            wire.Field(1, "text", "string"),
+        ],
+    ),
+    "DocumentFailed": (
+        DocumentFailed,
+        [
+            wire.Field(1, "reason", "enum", enum=_DocumentFailure),
+        ],
+    ),
+    "UiActionEvent": (
+        UiActionEvent,
+        [
+            wire.Field(1, "player", "int32", cls=Player, key="slot"),
+            wire.Field(2, "action", "enum", enum=_GameAction),
+            wire.Field(3, "phase", "enum", enum=_ActionPhase),
+        ],
+    ),
+    "UiOverlayEvent": (
+        UiOverlayEvent,
+        [
+            wire.Field(1, "player", "int32", cls=Player, key="slot"),
+            wire.Field(2, "overlay", "enum", enum=_Overlay),
+        ],
+    ),
+    "Bounds": (
+        Bounds,
+        [
+            wire.Field(1, "x", "int32"),
+            wire.Field(2, "y", "int32"),
+            wire.Field(3, "width", "int32"),
+            wire.Field(4, "height", "int32"),
+        ],
+    ),
+    "UiPlacementEvent": (
+        UiPlacementEvent,
+        [
+            wire.Field(1, "player", "int32", cls=Player, key="slot"),
+            wire.Field(2, "screen", "message", message="Bounds"),
+            wire.Field(3, "hud", "message", message="Bounds"),
+            wire.Field(4, "measured", "message", repeated=True, message="Measured"),
+        ],
+    ),
+    "Measured": (
+        Measured,
+        [
+            wire.Field(1, "name", "string"),
+            wire.Field(2, "bounds", "message", message="Bounds"),
         ],
     ),
     "UiRequest": (
@@ -5393,6 +5901,7 @@ _SCHEMA: wire.Schema = {
             wire.Field(3, "movement", "message", repeated=True, message="MovementSample"),
             wire.Field(4, "interactions", "enum", repeated=True, enum=_InteractionKind),
             wire.Field(5, "controllers", "message", repeated=True, message="PlayerControllers"),
+            wire.Field(6, "budget_microseconds", "uint32"),
         ],
     ),
     "CommandEvent": (
@@ -5629,6 +6138,14 @@ def silence_voice(concepts: list[str] | None = None) -> bool:
     and the known ones still apply.
     """
     return _call("SilenceVoice", "SilenceVoiceRequest", {"concepts": concepts}) is not None
+
+
+def hide_cues(rules: list[CueRule] | None = None) -> bool:
+    """hide_cues replaces the mod's cue rules: each keeps the particle or sound
+    it names from its viewers until called again, while the event that
+    caused the cue still resolves. Stopping the mod shows every cue again.
+    """
+    return _call("HideCues", "HideCuesRequest", {"rules": rules}) is not None
 
 
 def read_field(entity: int, class_name: str, field: str, type: FieldType) -> FieldValue | None:
@@ -6157,6 +6674,11 @@ _EVENTS: dict[str, tuple[str, str, str]] = {
     "World": ("WorldEvent", "Empty", "world"),
     "UiPress": ("UiPressEvent", "Empty", "ui_press"),
     "UiInput": ("UiInputEvent", "Empty", "ui_input"),
+    "UiDocument": ("UiDocumentEvent", "Empty", "ui_document"),
+    "UiAction": ("UiActionEvent", "Empty", "ui_action"),
+    "UiOverlay": ("UiOverlayEvent", "Empty", "ui_overlay"),
+    "UiPlacement": ("UiPlacementEvent", "Empty", "ui_placement"),
+    "UiWindow": ("UiWindowEvent", "Empty", "ui_window"),
     "Serve": ("ServiceCall", "ServiceReply", "serve"),
     "ServiceReplied": ("ServiceRepliedEvent", "Empty", "service_replied"),
     "Damage": ("DamageEvent", "DamageResult", "damage"),
@@ -6396,23 +6918,20 @@ def _watch_players(watcher: Callable[[list[Connection]], object]) -> None:
 # Cast keeps a mode's players: one member for each human who finished
 # joining, made by the mode's join and ended by its leave. Members are keyed
 # by slot and connection generation, so a reconnect is a leave and a join.
-# Cast learns of joins and leaves from the host's player reports and settles
-# them on the next frame; it never walks the player list on a frame where
-# nothing changed.
+# Cast updates membership from host player events on the next frame and avoids
+# scanning the player list when nothing changed.
 #
-# A member may carry a want: to sit on a hero and team, and to come back a
-# while after its hero falls. The mode gives one want for every member or a
-# function that reads it from the member each frame, so a want follows the
-# member's own state. A human whose want leaves the hero free still gets one
-# when the game leaves them on a team without a hero, as its own spawn on
-# joining can, since nothing else would ever seat them. Each frame Cast
-# compares the want with what the member's hero shows, asks the game again at
-# most once a second while they differ, and stops asking once they match.
-# That is a reconciliation loop: a lost or refused ask is only asked again,
-# never reported as a failure.
+# Each member can declare a target state (hero, team, and respawn delay),
+# either shared across all members or computed per frame from the member's
+# state. If the target omits a hero but the game places the player on a team
+# without one, Cast assigns a hero so the player is not stuck unseated. On each
+# frame, Cast compares the target state with the member's live hero, retries at
+# most once per second while they differ, and stops once they match. This is a
+# reconciliation loop: dropped or rejected requests are retried automatically
+# rather than reported as errors.
 #
-# A frame costs one pawn read per member, which the mode reads back with
-# Cast.pawn instead of asking the game again.
+# Each frame costs one pawn lookup per member, which the mode can read back
+# through Cast.pawn instead of querying the game again.
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -6518,8 +7037,8 @@ class Cast[M]:
 
     def frame(self, seconds: float) -> None:
         """frame settles the joins and leaves reported since the last frame,
-        reads each member's hero, and asks the game once a second for any want
-        it does not show yet. seconds is the game clock."""
+        reads each member's hero, and retries applying any desired state that has
+        not taken effect yet at most once per second. seconds is the game clock."""
         if self._reported is not None:
             self._settle(self._reported, seconds)
             self._reported = None
@@ -6632,7 +7151,7 @@ class Cast[M]:
         return known is None or pawn.hero == known.id
 
     def _seat(self, seat: _Seat[M], want: Want, hero: str | int) -> None:
-        """_seat asks the game to put the member on hero and their team."""
+        """_seat assigns the member to the given hero and team."""
         # Any hero keeps the one the member has, or else takes a random one.
         pawn = seat.pawn
         pick = hero
@@ -6662,12 +7181,11 @@ class Cast[M]:
 
 
 
-# Seating keeps each player the mod seats on the hero and team it asked for.
-# seat records what one player should have, and one Cast the library runs
-# itself asks the game until the player's hero shows it, and again after a
-# hero change. The same Cast brings fallen heroes back after the respawn
-# delay. It starts with the first seat or respawn delay, so a mod that uses
-# neither pays nothing.
+# Seating keeps each player the mod seats on the hero and team requested.
+# seat records what one player should have, and an internal Cast retries the
+# assignment until the player's hero matches it, and reapplies it after a hero
+# change. The same Cast respawns fallen heroes after the respawn delay. It starts
+# with the first seat or respawn delay, so a mod that uses neither pays nothing.
 
 # _seated holds what each seated player wants by slot, with the generation of
 # the connection it was asked for, so a wish never passes to the next player
@@ -7532,7 +8050,7 @@ def _start(event: StartEvent) -> StartResult:
 
 
 # UiValue is an input's new value as the host checked it.
-type UiValue = str | float | bool | int | Wheel | None
+type UiValue = str | float | bool | int | Wheel | RangeEvent | None
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -7540,10 +8058,19 @@ class _UiHandlers:
     """_UiHandlers are modlock.ui's handlers of the events its interfaces
     raise, which it registers when a mod imports it."""
 
-    # press runs the handler of the button a player pressed.
-    press: Callable[[Player, str], object]
+    # press runs the handler of the button a player pressed, or of the layout
+    # binding the press's action names.
+    press: Callable[[Player, str, str], object]
     # change runs the handler of the input a player changed.
     change: Callable[[Player, str, UiValue], object]
+    # act runs the handler of a game action a player used.
+    act: Callable[[Player, GameAction, ActionPhase], object]
+    # overlay runs the handler of a mod that follows a player's overlays.
+    overlay: Callable[[Player, Overlay], object]
+    # placement runs the handler of a mod that follows a player's placement.
+    placement: Callable[[UiPlacementEvent], object]
+    # window draws the window of a list a player's screen asks for.
+    window: Callable[[UiWindowEvent], object]
     # tick advances the interface clock to each frame.
     tick: Callable[[float], object]
 
@@ -7618,8 +8145,8 @@ def _ui_press(event: UiPressEvent) -> None:
     # also runs with the next frame.
     ui = _ui
     if ui is not None:
-        player, node = event.player, event.node
-        after(0, lambda: ui.press(player, node))
+        player, node, action = event.player, event.node, event.action
+        after(0, lambda: ui.press(player, node, action))
 
 
 def _ui_input(event: UiInputEvent) -> None:
@@ -7628,6 +8155,42 @@ def _ui_input(event: UiInputEvent) -> None:
     if ui is not None:
         player, node, value = event.player, event.node, event.value
         after(0, lambda: ui.change(player, node, value))
+
+
+def _ui_document(event: UiDocumentEvent) -> None:
+    # This library draws no document input, so no submission can end here.
+    pass
+
+
+def _ui_action(event: UiActionEvent) -> None:
+    # A game action runs with the next frame, as a press does.
+    ui = _ui
+    action, phase = event.action, event.phase
+    if ui is not None and action is not None and phase is not None:
+        player = event.player
+        after(0, lambda: ui.act(player, action, phase))
+
+
+def _ui_overlay(event: UiOverlayEvent) -> None:
+    # An overlay change runs with the next frame; the wire leaves out "none".
+    ui = _ui
+    if ui is not None:
+        player, overlay = event.player, event.overlay or "none"
+        after(0, lambda: ui.overlay(player, overlay))
+
+
+def _ui_placement(event: UiPlacementEvent) -> None:
+    # A placement runs with the next frame, as a press does.
+    ui = _ui
+    if ui is not None:
+        after(0, lambda: ui.placement(event))
+
+
+def _ui_window(event: UiWindowEvent) -> None:
+    # A window runs with the next frame, as a press does.
+    ui = _ui
+    if ui is not None:
+        after(0, lambda: ui.window(event))
 
 
 def _console(method: str, payload: bytes) -> bytes:
@@ -7835,6 +8398,11 @@ _HANDLERS: dict[str, Callable[[Any], Any]] = {
     "world": _world,
     "ui_press": _ui_press,
     "ui_input": _ui_input,
+    "ui_document": _ui_document,
+    "ui_action": _ui_action,
+    "ui_overlay": _ui_overlay,
+    "ui_placement": _ui_placement,
+    "ui_window": _ui_window,
     "serve": _serve,
     "service_replied": _service_replied,
     "damage": _damage,

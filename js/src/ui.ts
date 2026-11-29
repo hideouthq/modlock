@@ -28,9 +28,24 @@
 //
 // Inputs take a value from the player and call onChange with the player and
 // the value the host checked: <entry> a line of text, <slider> a number in its
-// range, <toggle> on or off, and <dropdown> the index of an option. The value
-// the mod draws is the truth; the player's edit shows until the mod's next
-// value for that input differs from its last.
+// range, <toggle> on or off, <dropdown> the index of an option, and <range>
+// every handle's value once the player lets one go. The value the mod draws
+// is the truth; the player's edit shows until the mod's next value for that
+// input differs from its last.
+//
+// A list scrolls rows far more numerous than an interface's nodes may be,
+// such as a leaderboard of every player. Each row is drawn from the row
+// template, whose text, images and variables name the row's fields as
+// "{field}"; the host holds the rows and the player's game builds panels only
+// for the rows in view:
+//
+//   <list style={{ height: 400 }} rowHeight={32}
+//     row={<label>{'{name}: {score}'}</label>}
+//     rows={players.map((p) => ({ key: p.id, rank: -p.score,
+//       fields: { name: p.name, score: String(p.score) } }))} />
+//
+// Each draw compares every row with those the player holds and sends only the
+// rows added, changed and removed.
 //
 // A label with a token shows the game's own text in the player's language,
 // such as <label token="#Citadel_HeroName_Haze" />, and an avatar shows a
@@ -81,20 +96,26 @@ import { itemId } from './item-id.js'
 import {
   type AbilityRow as WireAbilityRow,
   Align,
+  type Binding as BindingNode,
   type Change,
   type Clip as WireClip,
   type Clock as WireClock,
   ClockFormat,
   type Cue,
+  type Timeline as WireTimeline,
+  TimelineClock,
   type Cycle as WireCycle,
   Decoration,
   Easing,
   Face,
   Flow,
+  Frame,
+  GameAction as WireGameAction,
   GradientShape,
   HeroLook,
   HudPart as WireHudPart,
   Kind,
+  MenuMode,
   Overflow as WireOverflow,
   Scaling as WireScaling,
   TextOverflow,
@@ -102,6 +123,7 @@ import {
   type Gradient as WireGradient,
   type Length as WireLength,
   type Node,
+  type Row,
   type Shadow as WireShadow,
   type Style as WireStyle,
   type Transform as WireTransform,
@@ -113,10 +135,21 @@ import { chatLines, expireChat, forgetChat, hearChat } from './chat.js'
 import { forgetSpeakers, speakers, speakersChanged } from './speakers.js'
 import { heroes } from './heroes.js'
 import {
+  type ActionPhase,
   type ChatEvent,
+  type GameAction,
+  type Overlay,
   type Player,
   readField,
+  type DocumentFailure,
+  type UiDocumentEvent,
+  type UiActionEvent,
+  type UiOverlayEvent,
+  type UiPlacementEvent,
+  type UiWindowEvent,
+  type Bounds,
   type Wheel,
+  type RangeEvent,
 } from './host.gen.js'
 import { call } from './host.js'
 import { connection, players } from './players.js'
@@ -348,7 +381,10 @@ export interface Style {
  * Broker's window, 'minimapPlayers' every player's icon on the minimap, the
  * player's own included, 'inventory' the purchased items beside the stats,
  * 'crosshair' the crosshair with its clip ring, ammo count and stamina pips,
- * and 'all' the whole HUD but the mods' own interfaces, the game's tooltips
+ * 'castFailed' the notice of an ability the player could not cast,
+ * 'eventIndicators' the icons and numbers the game floats at each event that
+ * affects the player, 'statusIndicators' only those that name a crowd control
+ * status, such as a stun, 'killFeed' the feed of kills and other match events, 'objectives' the health of each team's objectives, 'hints' the game's tips beside the crosshair, 'offscreenAttackers' the markers at the screen's edge that point to an enemy out of view, 'damagedTarget' the badge and health bar of the enemy the player last hurt, 'damageReport' the report of damage taken and dealt after a death, 'testingTools' the sandbox's test tools panel, 'playtestNotice' the notice over a playtest build's HUD, 'shopPrompt' the shop's sign and prompt while the player stands at a shop, 'unitMarkers' the markers with a distance over players and other units, 'flexSlotNotice' the notice that a flex item slot unlocked, 'abilityReminders' the reminders under the abilities to hold a key to unlock or upgrade one, and 'all' the whole HUD but the mods' own interfaces, the game's tooltips
  * and its chat, for a screen that takes the player's whole view. Whatever a
  * part does not name stays.
  */
@@ -367,6 +403,21 @@ export type HudPart =
   | 'minimapPlayers'
   | 'inventory'
   | 'crosshair'
+  | 'castFailed'
+  | 'eventIndicators'
+  | 'statusIndicators'
+  | 'killFeed'
+  | 'objectives'
+  | 'hints'
+  | 'offscreenAttackers'
+  | 'damagedTarget'
+  | 'damageReport'
+  | 'testingTools'
+  | 'playtestNotice'
+  | 'shopPrompt'
+  | 'unitMarkers'
+  | 'flexSlotNotice'
+  | 'abilityReminders'
   | 'all'
 
 /** Child is anything an element may hold. Text becomes a label. */
@@ -392,6 +443,34 @@ export interface UiElement {
   readonly key?: string
 }
 
+/** MenuProps describes a surface whose visibility and focus stay local. */
+export interface MenuProps extends PanelProps {
+  mode?: 'manual' | 'hold' | 'toggle'
+  openLabel?: string
+  openRequest?: number
+  priority?: number
+}
+
+/**
+ * DocumentInputProps describes a blank draft submitted only with its button.
+ * onSubmit receives each document that arrives whole, and onFailure each
+ * submission that ended without one, so the mod can tell the player. A
+ * failure is undefined when a newer host gives a reason this library does not
+ * name.
+ */
+export interface DocumentInputProps extends ElementProps {
+  placeholder?: string
+  submitLabel?: string
+  disabled?: boolean
+  onSubmit: (player: Player, text: string) => void
+  onFailure?: (player: Player, failure?: DocumentFailure) => void
+}
+
+/** DocumentOutputProps shows up to 262,144 UTF-8 bytes the player can select. */
+export interface DocumentOutputProps extends ElementProps {
+  text: string
+}
+
 /**
  * ChangeHandler is the handler of any input: it takes the value the control
  * holds, whose type each element's props narrow. The method form makes the
@@ -415,6 +494,7 @@ export interface Props {
   readonly item?: string
   readonly ability?: AbilityTip
   readonly hoverSound?: string
+  readonly measure?: string
   readonly children?: Child
   readonly src?: string
   readonly scaling?: Scaling
@@ -423,8 +503,12 @@ export interface Props {
   readonly data?: unknown
   readonly sound?: string
   readonly disabled?: boolean
+  readonly focusOrder?: number
+  readonly initialFocus?: boolean
+  readonly submits?: boolean
   readonly onPress?: (player: Player) => void
   readonly onAction?: LayoutPressHandler
+  readonly bindings?: Readonly<Record<string, Binding>>
   readonly enter?: Style
   readonly exit?: Style
   readonly cycle?: Cycle
@@ -442,9 +526,25 @@ export interface Props {
   readonly step?: number
   readonly on?: boolean
   readonly options?: readonly string[]
-  readonly selected?: number
+  readonly selected?: number | string
+  readonly focusStyle?: Style
+  readonly selectedStyle?: Style
+  readonly handles?: readonly RangeHandle[]
+  readonly rowHeight?: number
+  readonly row?: Child
+  readonly rows?: readonly ListRow[]
   readonly onChange?: ChangeHandler
+  readonly onHold?: (player: Player, handle: string, phase: ActionPhase) => void
+  readonly onMove?: (player: Player, values: number[]) => void
   readonly onWheel?: (player: Player, wheel: Wheel) => void
+  readonly mode?: 'manual' | 'hold' | 'toggle'
+  readonly openLabel?: string
+  readonly openRequest?: number
+  readonly priority?: number
+  readonly submitLabel?: string
+  readonly text?: string
+  readonly onSubmit?: (player: Player, text: string) => void
+  readonly onFailure?: (player: Player, failure?: DocumentFailure) => void
 }
 
 /**
@@ -466,6 +566,8 @@ export interface ElementProps {
   item?: string
   ability?: AbilityTip
   hoverSound?: string
+  /** measure names the element in the placement reports of followPlacement. */
+  measure?: string
   /** enter is the style the element's panel starts from when it first shows. */
   enter?: Style
   /** exit is the style the element's panel eases to as it leaves. */
@@ -533,8 +635,18 @@ export interface AvatarProps extends ElementProps {
  * InputProps are the props every input takes. A disabled input takes no
  * changes.
  */
-export interface InputProps extends ElementProps {
+export interface InputProps extends ElementProps, FocusProps {
   disabled?: boolean
+}
+
+/**
+ * FocusProps place a button or input in the keyboard's reach: focusOrder is
+ * its place in the game's keyboard and controller navigation, lowest first,
+ * and initialFocus gives it the keyboard when its menu opens.
+ */
+export interface FocusProps {
+  focusOrder?: number
+  initialFocus?: boolean
 }
 
 /**
@@ -561,6 +673,82 @@ export interface SliderProps extends InputProps {
   onChange?: (player: Player, value: number) => void
   /** onWheel receives one wheel step and its pointer anchor while enabled. */
   onWheel?: (player: Player, wheel: Wheel) => void
+}
+
+/** RangeHandle is one handle of a range: its name and the value it holds. */
+export interface RangeHandle {
+  readonly name: string
+  readonly value: number
+}
+
+/**
+ * RangeProps make a track with several handles the player drags, such as a
+ * minimum, a favored value and a maximum, from min to max, 0 to 1 unless set,
+ * stopping at each step when step is set. The handles keep their order: one
+ * stops at its neighbors. While the player holds a handle the game moves it,
+ * and onChange receives every handle's value, in order, when they let go.
+ * Left and right step the active handle from the keyboard or a controller,
+ * confirm makes the next handle active, and each step reaches onChange at
+ * once and onHold as 'released'.
+ * onHold hears each hold: 'pressed' as the player takes a handle, then
+ * 'released', or 'cancelled' when a stock overlay or the menu's closing ended
+ * it and put the handles back.
+ * onMove receives every handle's value while the player drags one, at most
+ * ten times a second, so the mod can preview where the hold would land; a
+ * mod that previews shows its own values again on 'cancelled'.
+ */
+export interface RangeProps extends InputProps {
+  handles: readonly RangeHandle[]
+  min?: number
+  max?: number
+  step?: number
+  onChange?: (player: Player, values: number[]) => void
+  onHold?: (player: Player, handle: string, phase: ActionPhase) => void
+  onMove?: (player: Player, values: number[]) => void
+}
+
+/**
+ * ListRow is one row of a list: its key, 1 to 64 bytes and distinct within
+ * the list, the rank and sort text that order the rows, least rank first, and
+ * the fields its template's "{field}" names show, at most sixteen, each named
+ * by letters, digits and '_'.
+ */
+export interface ListRow {
+  readonly key: string
+  readonly rank?: number
+  readonly sort?: string
+  readonly fields?: Readonly<Record<string, string>>
+}
+
+/**
+ * ListProps make a list that scrolls its rows, drawing only those in view.
+ * rowHeight is each row's height in pixels, from 1 to 1000, and row the
+ * template each row is drawn from: a panel, label or image holding at most
+ * fifteen more, with no buttons or inputs. A list holds at most 20,000 rows.
+ * The mod keeps the rows and sends each player only the window of rows their
+ * screen shows, at most 256, and 2 MiB of windows across a player's
+ * interface, so showing or scrolling a list costs its window, not its rows.
+ * The mod orders a rows array once and draws it again from that order, even
+ * after a draw without it, so pass a new array to change rows. A WebAssembly
+ * build copies an array whose rows have other properties than ListRow each
+ * time the array is passed here, and orders each copy again, so give a rows
+ * array the type ListRow[].
+ *
+ * The player focuses a row with the arrow keys or the controller, and chooses
+ * it with Enter, the controller's confirm or a click, which calls onChange
+ * with the row's key. The focus stays on its row as rows come and go. The
+ * mod keeps the chosen row and draws it back as selected, which shows until
+ * its row leaves the list. focusStyle and selectedStyle paint the focused and
+ * the selected row over the row's own style.
+ */
+export interface ListProps extends ElementProps {
+  rowHeight: number
+  row: Child
+  rows: readonly ListRow[]
+  selected?: string
+  focusStyle?: Style
+  selectedStyle?: Style
+  onChange?: (player: Player, key: string) => void
 }
 
 /** ToggleProps make a box the player checks, labeled by its text children. */
@@ -627,10 +815,12 @@ export interface HeroProps extends ElementProps {
  * cursor. sound is the game's sound event the press plays, such as
  * 'UI.MainMenu.Activate', and a disabled button takes no presses.
  */
-export interface ButtonProps extends ElementProps {
+export interface ButtonProps extends ElementProps, FocusProps {
   children?: Child
   sound?: string
   disabled?: boolean
+  /** submits makes Enter in an entry of the button's menu press it. */
+  submits?: boolean
   onPress?: (player: Player) => void
 }
 
@@ -646,16 +836,53 @@ export type LayoutPressHandler = (
 
 /**
  * LayoutProps load a layout from the mod's content addon: src is its path
- * there, such as 'shop.xml', and data is the JSON value its script reads with
- * Modlock.data. onAction hears each press its script sends with
- * Modlock.press.
+ * there, such as 'shop.xml'. The layout keeps the fonts, art and localized
+ * strings its author drew, and bindings set parts of its panels by their ids,
+ * at most 64, so a layout needs no script. data is the JSON value a layout's
+ * own script reads with Modlock.data, and onAction hears each press its
+ * script sends with Modlock.press. A layout with bindings takes presses only
+ * from the bindings with an onPress.
  */
 export interface LayoutProps {
   class?: string
   style?: Style
   src: string
   data?: unknown
+  bindings?: Readonly<Record<string, Binding>>
   onAction?: LayoutPressHandler
+  /** measure names the layout in the placement reports of followPlacement. */
+  measure?: string
+}
+
+/**
+ * Binding sets parts of one panel of a layout and leaves the rest as the
+ * layout's author drew it. An unset field keeps the author's value, and one
+ * the mod stops setting returns to it. A panel the layout lacks leaves the
+ * binding undrawn and the rest drawn.
+ */
+export interface Binding {
+  /** text replaces a label's words. */
+  text?: string
+  /**
+   * token replaces a label's words with the game's text for it in the
+   * player's language, each {s:name} place filled from variables.
+   */
+  token?: string
+  variables?: Readonly<Record<string, string | number>>
+  /** visible shows or hides the panel. */
+  visible?: boolean
+  /** class adds classes from the layout's sheets, separated by spaces. */
+  class?: string
+  /** style sets inline style; a property it drops returns to the author's. */
+  style?: Style
+  /**
+   * src sets an image's picture from the game's content. The game cannot
+   * read a picture back, so the last one set stays until the layout loads
+   * again.
+   */
+  src?: string
+  /** onPress runs when the player presses the panel. */
+  onPress?: (player: Player) => void
 }
 
 /** JSX types the elements a mod's JSX may use. */
@@ -664,6 +891,10 @@ export declare namespace JSX {
   // The compiler applies IntrinsicAttributes only to components, so each
   // element takes a key as well.
   interface IntrinsicElements {
+    menu: MenuProps & IntrinsicAttributes
+    menuClose: PanelProps & IntrinsicAttributes
+    documentInput: DocumentInputProps & IntrinsicAttributes
+    documentOutput: DocumentOutputProps & IntrinsicAttributes
     panel: PanelProps & IntrinsicAttributes
     label: LabelProps & IntrinsicAttributes
     image: ImageProps & IntrinsicAttributes
@@ -675,6 +906,8 @@ export declare namespace JSX {
     slider: SliderProps & IntrinsicAttributes
     toggle: ToggleProps & IntrinsicAttributes
     dropdown: DropdownProps & IntrinsicAttributes
+    range: RangeProps & IntrinsicAttributes
+    list: ListProps & IntrinsicAttributes
   }
   interface IntrinsicAttributes {
     key?: string | number
@@ -744,13 +977,18 @@ export function hideHudForAll(parts: readonly HudPart[]): void {
 }
 
 /**
- * freeCursor shows player's mouse cursor without Tab held while free is true,
- * so they can click the mod's panels, such as a pick screen; false gives the
- * mouse back to aiming. Each call with true shows the cursor again, even when
- * the player put it away with the game's own keys; a screen that changes
- * without a call leaves their choice be. The game does not stop the player's
- * shots, camera or movement while the cursor is up: a screen that must not
- * fire a weapon calls player.blockInput for the buttons it takes.
+ * freeCursor shows player's mouse cursor while free is true, so they can click
+ * the mod's panels, such as a pick screen, without holding Tab. Passing false
+ * puts the cursor away and gives the mouse back to aiming. While the cursor is
+ * up, a click on one of the mod's panels goes to that panel, and the hero does
+ * not shoot. A click anywhere else fires the weapon, and the camera and
+ * movement keep working. If the player should not shoot while the screen is up,
+ * block the fire buttons with player.blockInput, and release them when the
+ * screen hides. Blocking cannot stop the camera turning or the hero walking,
+ * because the game reads those from the mouse and movement axes, not from the
+ * buttons. The player can also put the cursor away with the game's own keys. It
+ * then stays away when the mod draws a new screen, until the next call with
+ * true shows it again.
  */
 export function freeCursor(player: Player, free: boolean): boolean {
   const current = view(player)
@@ -785,6 +1023,135 @@ export function abilityBarPresses(
     bar: onPress ? { handler: onPress } : undefined,
   })
   return draw(player, [])
+}
+
+/** ActionHandler takes one phase of a game action player used. */
+export type ActionHandler = (player: Player, phase: ActionPhase) => void
+
+/**
+ * followAction calls onPhase with each phase of action, a game action such as
+ * 'scoreboard' or 'extraInfo', each time player uses it, on whichever key they bound it to:
+ * 'pressed' once, then 'released' or 'cancelled' once. The game still does
+ * what the action does. A press made while a stock overlay, such as chat, the
+ * shop or the escape menu, has the player's input reports nothing, and one
+ * held as such an overlay opens is cancelled. Without onPhase the mod stops
+ * following. Actions reach the mod only while its screen holds the player's
+ * HUD.
+ */
+export function followAction(
+  player: Player,
+  action: GameAction,
+  onPhase?: ActionHandler,
+): boolean {
+  // Replace the view, so a draw sees the new list of followed actions.
+  const current = view(player)
+  const actions = new Map(current.actions)
+  if (onPhase) {
+    actions.set(action, { handler: onPhase })
+  } else {
+    actions.delete(action)
+  }
+  views.set(player.slot, { ...current, actions })
+  return draw(player, [])
+}
+
+/** acted runs the handler of the game action a player used. */
+export function acted(event: UiActionEvent): void {
+  const { player, action, phase } = event
+  if (action === undefined || phase === undefined) {
+    return
+  }
+  views.get(player.slot)?.actions.get(action)?.handler(player, phase)
+}
+
+/** OverlayHandler takes the stock overlay that now holds player's input. */
+export type OverlayHandler = (player: Player, overlay: Overlay) => void
+
+/**
+ * followOverlay calls onChange with the stock overlay, such as 'chat', 'shop'
+ * or 'escapeMenu', that holds player's input: first the current one, then
+ * each time a different one takes it, or 'none' as the game gets it back.
+ * When several are open it names the first of chat, the shop, the build
+ * editor, the item draft, a popup and the escape menu. Without onChange the
+ * mod stops following.
+ */
+export function followOverlay(
+  player: Player,
+  onChange?: OverlayHandler,
+): boolean {
+  // Replace the view, so a draw sees whether the root follows overlays.
+  const current = view(player)
+  views.set(player.slot, {
+    ...current,
+    overlay: onChange && { handler: onChange },
+  })
+  return draw(player, [])
+}
+
+/** overlaid runs the handler of the mod that follows a player's overlays. */
+export function overlaid(event: UiOverlayEvent): void {
+  const { player, overlay } = event
+  views.get(player.slot)?.overlay?.handler(player, overlay ?? 'none')
+}
+
+/**
+ * Placement is where a player's screen places the interface, in layout
+ * units from the screen's top left, where the screen is 1080 units tall:
+ * the screen's size, the HUD's frame, and the box of each element whose
+ * measure names it.
+ */
+export interface Placement {
+  /** screen is the whole screen, at 0, 0. */
+  readonly screen: Bounds
+  /** hud is the HUD's frame, the middle 16:9 of a wider screen that keeps it there. */
+  readonly hud: Bounds
+  /** measured holds the box of each measured element, by its name. */
+  readonly measured: ReadonlyMap<string, Bounds>
+}
+
+/** PlacementHandler takes where player's screen places the interface. */
+export type PlacementHandler = (player: Player, placement: Placement) => void
+
+/**
+ * followPlacement calls onPlace with where player's screen places the
+ * interface: the whole placement first, then again each time any part of it
+ * moves, such as when the player changes resolution or an element's layout
+ * settles. Elements that share a measure report one box. Without onPlace the
+ * mod stops following.
+ */
+export function followPlacement(
+  player: Player,
+  onPlace?: PlacementHandler,
+): boolean {
+  // Replace the view, so a draw sees whether the root follows placement.
+  const current = view(player)
+  views.set(player.slot, {
+    ...current,
+    placement: onPlace && { handler: onPlace },
+  })
+  return draw(player, [])
+}
+
+/**
+ * inHudFrame draws player's interface inside the HUD's frame instead of the
+ * whole screen. The frame is the screen itself, except on a screen wider
+ * than 16:9 where the player keeps the HUD in its middle 16:9, so an
+ * interface aligned to the frame's edges lines up with the game's HUD.
+ */
+export function inHudFrame(player: Player, on: boolean): boolean {
+  const current = view(player)
+  views.set(player.slot, { ...current, hudFrame: on })
+  return draw(player, [])
+}
+
+/** placed runs the handler of the mod that follows a player's placement. */
+export function placed(event: UiPlacementEvent): void {
+  const { player, screen, hud, measured } = event
+  views.get(player.slot)?.placement?.handler(player, {
+    screen,
+    hud,
+    measured: new Map(measured.map(({ name, bounds }) => [name, bounds])),
+  })
 }
 
 /** ShownAbility is the ability abilityDisplay shows in one slot. */
@@ -856,8 +1223,9 @@ const abilityBarNode = /^ability:([0-3])$/
 
 /**
  * cursorFree reports whether player's mouse cursor is up now, whether the mod
- * freed it with freeCursor or the player did with the game's own keys. It is
- * undefined while the player has no hero to read.
+ * freed it with freeCursor or the player freed it with the game's own keys. It
+ * is undefined while the player does not have a hero, because the game keeps
+ * the cursor's state on the hero.
  */
 export function cursorFree(player: Player): boolean | undefined {
   const pawn = player.pawn()
@@ -971,8 +1339,10 @@ export function returned(player: Player): void {
  * in the slot starts with nothing of theirs, and takes down their chat line.
  */
 export function left(player: Player): void {
+  // Forget everything kept for the player, then their chat line.
   views.delete(player.slot)
   screens.delete(player.slot)
+  windows.delete(player.slot)
   forgetSpeakers(player.slot)
   if (forgetChat(player.slot)) drawAll(['chat'])
 }
@@ -999,27 +1369,101 @@ export function toast(player: Player, text: string, seconds = 4): boolean {
 /**
  * uiSound plays the game's sound event sound, such as 'UI.ItemDraft.Start', in
  * player's game alone, once; seconds cuts it after that long, keeping only its
- * start, and delay waits that long before it plays, so one draw can time a
- * run of sounds, such as a wheel's ticks. It plays with the next screen the
- * player reads, and not at all if the player reads it only after the mod's
- * next few sounds, or the mod clears its interface before its delay ends.
+ * start. It plays with the next screen the player reads, and not at all if
+ * the player reads it only after the mod's next few sounds. playTimeline
+ * times a run of sounds, such as a wheel's ticks.
  */
 export function uiSound(
   player: Player,
   sound: string,
-  options: { readonly seconds?: number; readonly delay?: number } = {},
+  options: { readonly seconds?: number } = {},
 ): boolean {
   const current = view(player)
   const cue = {
     number: nextCue++,
     sound,
     seconds: options.seconds ?? 0,
-    delay: options.delay ?? 0,
   }
   views.set(player.slot, {
     ...current,
     cues: [...current.cues, cue].slice(-maxCues),
   })
+  return draw(player, [])
+}
+
+/**
+ * TimelineStep is one moment of a timeline, at seconds from its start, 0 to
+ * 60. From then on the elements whose measure the step names take its look:
+ * class adds classes from the mod's sheets, separated by spaces, and style is
+ * laid over each element's own, setting, as a hover does, only what the
+ * element's style sets or what has a resting value. A step's look replaces
+ * the look an earlier step gave the same measure. sound plays the game's
+ * sound event, cut after seconds unless seconds is zero.
+ */
+export interface TimelineStep {
+  readonly at: number
+  readonly measure?: string
+  readonly class?: string
+  readonly style?: Style
+  readonly sound?: string
+  readonly seconds?: number
+}
+
+/**
+ * Timeline is a timed presentation: its steps run on the player's own time,
+ * or, with clock 'game', hold while the game is paused.
+ */
+export interface Timeline {
+  readonly clock?: 'wall' | 'game'
+  readonly steps: readonly TimelineStep[]
+}
+
+/**
+ * playTimeline starts timeline id in player's interface, or starts it again
+ * from its start, taking back the looks its last run gave. A finished
+ * timeline keeps its last looks until it is played again or cancelled. A
+ * renderer that reloads mid-run shows the run's last looks and plays none of
+ * its sounds.
+ */
+export function playTimeline(
+  player: Player,
+  id: string,
+  timeline: Timeline,
+): boolean {
+  const current = view(player)
+  const wire: WireTimeline = {
+    id,
+    run: nextRun++,
+    clock: timeline.clock === 'game' ? TimelineClock.GAME : TimelineClock.WALL,
+    steps: timeline.steps.map((step) => ({
+      at: step.at,
+      measure: step.measure ?? '',
+      classes: classes(step.class),
+      style: wireStyle(step.style),
+      sound: step.sound ?? '',
+      seconds: step.seconds ?? 0,
+    })),
+  }
+  views.set(player.slot, {
+    ...current,
+    timelines: new Map(current.timelines).set(id, wire),
+  })
+  return draw(player, [])
+}
+
+/**
+ * cancelTimeline stops timeline id in player's interface, taking back its
+ * looks and playing none of its sounds still to come.
+ */
+export function cancelTimeline(player: Player, id: string): boolean {
+  // Drop the timeline from the root; one already gone needs no draw.
+  const current = view(player)
+  if (!current.timelines.has(id)) {
+    return true
+  }
+  const timelines = new Map(current.timelines)
+  timelines.delete(id)
+  views.set(player.slot, { ...current, timelines })
   return draw(player, [])
 }
 
@@ -1034,8 +1478,14 @@ export function press(
   action = '',
   payload = '',
 ): void {
-  // A press with an action came from a layout's script, not a button.
+  // A press with an action came from a layout's bound panel or its script,
+  // not a button.
   if (action !== '') {
+    const bound = partOf(player.slot, node)?.presses.get(boundKey(node, action))
+    if (bound) {
+      bound.handler(player)
+      return
+    }
     const pressed = partOf(player.slot, node)?.actions.get(node)
     if (pressed) {
       let value: unknown = undefined
@@ -1069,9 +1519,9 @@ export function press(
 export function change(
   player: Player,
   node: string,
-  value: string | number | boolean | Wheel | undefined,
+  value: string | number | boolean | Wheel | RangeEvent | undefined,
 ): void {
-  if (typeof value === 'object' && value !== null) {
+  if (typeof value === 'object' && value !== null && 'delta' in value) {
     partOf(player.slot, node)?.wheels.get(node)?.handler(player, value)
     return
   }
@@ -1079,6 +1529,20 @@ export function change(
   if (changed) {
     changed.handler(player, value)
   }
+}
+
+/**
+ * submitted runs the handler of the document input whose submission ended,
+ * with the whole document or why it failed.
+ */
+export function submitted(event: UiDocumentEvent): void {
+  const handlers = partOf(event.player.slot, event.node)?.documents.get(
+    event.node,
+  )
+  const result = event.result
+  if (!handlers || !result) return
+  if ('text' in result) handlers.submit(event.player, result.text)
+  else handlers.fail?.(event.player, result.reason)
 }
 
 /**
@@ -1122,8 +1586,18 @@ interface View {
   readonly routes: ReadonlyMap<string, string>
   /** cues are the last sounds played, which the renderer plays once each. */
   readonly cues: readonly Cue[]
+  /** timelines are the timelines the mod plays, by id. */
+  readonly timelines: ReadonlyMap<string, WireTimeline>
   /** bar takes clicks on the game's ability bar, while the mod asks for them. */
   readonly bar: { readonly handler: AbilityBarHandler } | undefined
+  /** actions takes each phase of the game actions the mod follows. */
+  readonly actions: ReadonlyMap<GameAction, { readonly handler: ActionHandler }>
+  /** overlay takes each stock overlay change, while the mod follows them. */
+  readonly overlay: { readonly handler: OverlayHandler } | undefined
+  /** placement takes each placement report, while the mod follows placement. */
+  readonly placement: { readonly handler: PlacementHandler } | undefined
+  /** hudFrame is true while the interface is drawn in the HUD's frame. */
+  readonly hudFrame: boolean
   /** display is the abilities shown on Tab's rows and the ability bar. */
   readonly display: readonly AbilityRow[]
   notices: readonly Notice[]
@@ -1150,6 +1624,9 @@ let nextNotice = 0
 
 /** nextCue numbers the next sound, so the renderer plays each once. */
 let nextCue = 1
+
+/** nextRun numbers the next timeline run, so each play is a new run. */
+let nextRun = 1
 
 /**
  * maxCues is how many sounds the root keeps, so a player whose screens come
@@ -1178,7 +1655,12 @@ function view(player: Player): View {
       asks: 0,
       routes: new Map(),
       cues: [],
+      timelines: new Map(),
       bar: undefined,
+      actions: new Map(),
+      overlay: undefined,
+      placement: undefined,
+      hudFrame: false,
       display: [],
       notices: [],
     }
@@ -1204,7 +1686,23 @@ const layers: readonly Layer[] = ['view', 'chat', 'voice', 'notices', 'routes']
 function draw(player: Player, changed: readonly Layer[] = layers): boolean {
   // Lay out the changed layers against the last screen sent.
   const previous = screens.get(player.slot)
-  const next = compose(player, previous, previous ? changed : layers)
+  return commit(
+    player,
+    previous,
+    compose(player, previous, previous ? changed : layers),
+  )
+}
+
+/**
+ * commit sends player the change from previous to next and keeps next as
+ * the screen they hold, then drops the windows of lists it no longer shows.
+ */
+function commit(
+  player: Player,
+  previous: Screen | undefined,
+  next: Screen,
+): boolean {
+  // Diff the screen the player has against the next one.
   const change = diff(previous, next)
 
   // Send the change; a failed send means the player may have left, so send
@@ -1216,12 +1714,63 @@ function draw(player: Player, changed: readonly Layer[] = layers): boolean {
       return false
     }
     screens.set(player.slot, whole)
+    forgetWindows(player.slot, whole)
     return true
   }
 
   // Keep the screen the player now holds.
   screens.set(player.slot, next)
+  forgetWindows(player.slot, next)
   return true
+}
+
+/** forgetWindows drops slot's windows of lists screen does not hold. */
+function forgetWindows(slot: number, screen: Screen): void {
+  const held = windows.get(slot)
+  if (!held) return
+  for (const id of held.keys()) {
+    if (![...screen.parts.values()].some((part) => part.lists.has(id))) {
+      held.delete(id)
+    }
+  }
+  if (held.size === 0) windows.delete(slot)
+}
+
+/**
+ * windowed draws the window of a list a player's screen asks for. Only the
+ * list's node changes, so the window costs its rows, not the list's.
+ */
+export function windowed(event: UiWindowEvent): void {
+  // Keep the window for the list the player's screen holds.
+  const { player, node: id } = event
+  const previous = screens.get(player.slot)
+  let layer: Layer | undefined
+  for (const [name, part] of previous?.parts ?? []) {
+    if (part.lists.has(id)) layer = name
+  }
+  if (!previous || layer === undefined) return
+  let held = windows.get(player.slot)
+  if (!held) {
+    held = new Map()
+    windows.set(player.slot, held)
+  }
+  held.set(id, {
+    first: event.first,
+    count: Math.min(event.count, maxWindow),
+    focus: event.focus,
+  })
+
+  // Fill that list again in a copy of its layer, and send the change.
+  const part = previous.parts.get(layer)!
+  const refilled: Part = {
+    ...part,
+    nodes: new Map(part.nodes),
+    lists: new Map(part.lists),
+  }
+  fillLists(player.slot, refilled)
+  const next: Screen = { ...previous, parts: new Map(previous.parts) }
+  next.parts.set(layer, refilled)
+  commit(player, previous, next)
 }
 
 /**
@@ -1259,6 +1808,7 @@ function compose(
       }
     } else {
       layout.part.top = place(layout, content(layer, current), '/')
+      fillLists(player.slot, layout.part)
     }
     screen.parts.set(layer, layout.part)
   }
@@ -1279,7 +1829,14 @@ function compose(
     freeCursorAsks: current.asks,
     sheets: [...sheets],
     cues: [...current.cues],
+    timelines: [...current.timelines.values()],
     abilityBarPresses: current.bar !== undefined,
+    gameActions: [...current.actions.keys()].map(
+      (action) => gameActions[action],
+    ),
+    followsOverlay: current.overlay !== undefined,
+    followsPlacement: current.placement !== undefined,
+    frame: current.hudFrame ? Frame.HUD : Frame.SCREEN,
     abilityDisplay: displayRows(player, current.display),
   }
 
@@ -1378,6 +1935,8 @@ interface Part {
   readonly changes: Map<string, { readonly handler: ChangeHandler }>
   /** actions maps each layout's id to its press handler, as presses does. */
   readonly actions: Map<string, { readonly handler: LayoutPressHandler }>
+  /** documents maps each enabled document input's id to its handlers. */
+  readonly documents: Map<string, DocumentHandlers>
   /** wheels holds only the enabled sliders that opted in to wheel events. */
   readonly wheels: Map<
     string,
@@ -1388,9 +1947,60 @@ interface Part {
    * laid out, so the same element drawn there again reuses it.
    */
   readonly placed: Map<string, Placed>
+  /**
+   * lists maps each list's id to its rows and the node they fill, which
+   * compose fills with the player's window.
+   */
+  readonly lists: Map<string, ListState>
   /** top lists the ids of the layer's outermost nodes, the root's children. */
   top: string[]
 }
+
+/**
+ * Rows is one list's rows in order, with each key's place in that order. Of
+ * two rows with one key, the last counts.
+ */
+interface Rows {
+  readonly order: readonly ListRow[]
+  readonly at: ReadonlyMap<string, number>
+}
+
+/**
+ * ListState is one list as a layer lays it out: its rows, its node without a
+ * window, and the window and node the last fill made, which a fill with the
+ * same rows and window reuses.
+ */
+interface ListState {
+  readonly rows: Rows
+  readonly node: Node
+  readonly window?: ListWindow
+  readonly filled?: { readonly node: Node; readonly encoded: string }
+}
+
+/**
+ * ListWindow is the run of a list's rows a player's screen asks for: the
+ * place of the first, how many, and the key of the row with the focus.
+ */
+interface ListWindow {
+  readonly first: number
+  readonly count: number
+  readonly focus: string
+}
+
+/** defaultWindow is what a list shows before the screen asks for a window. */
+const defaultWindow: ListWindow = { first: 0, count: 50, focus: '' }
+
+/** maxWindow is the most rows a window holds. */
+const maxWindow = 256
+
+/** windows holds each player's list windows, by slot and then list id. */
+const windows = new Map<number, Map<string, ListWindow>>()
+
+/**
+ * ordered holds the Rows of each rows array a mod drew, so drawing that array
+ * again, even after a draw without it, costs nothing however long it is.
+ */
+const ordered = new WeakMap<readonly ListRow[], Rows>()
 
 /** Placed is what one element laid out in a part. */
 interface Placed {
@@ -1417,6 +2027,12 @@ interface Screen {
 const screens = new Map<number, Screen>()
 
 /** partOf finds the layer of slot's screen that holds the node with id. */
+/** DocumentHandlers are a document input's handlers for its two outcomes. */
+interface DocumentHandlers {
+  readonly submit: (player: Player, text: string) => void
+  readonly fail?: (player: Player, failure?: DocumentFailure) => void
+}
+
 function partOf(slot: number, id: string): Part | undefined {
   for (const part of screens.get(slot)?.parts.values() ?? []) {
     if (part.nodes.has(id)) return part
@@ -1455,8 +2071,10 @@ class Layout {
       presses: new Map(),
       changes: new Map(),
       actions: new Map(),
+      documents: new Map(),
       wheels: new Map(),
       placed: new Map(),
+      lists: new Map(),
       top: [],
     }
   }
@@ -1505,6 +2123,10 @@ class Layout {
       if (action) part.actions.set(id, action)
       const wheel = previous.wheels.get(id)
       if (wheel) part.wheels.set(id, wheel)
+      const document = previous.documents.get(id)
+      if (document) part.documents.set(id, document)
+      const list = previous.lists.get(id)
+      if (list) part.lists.set(id, list)
     }
     for (const at of placed.elements) {
       part.placed.set(at, previous.placed.get(at)!)
@@ -1606,6 +2228,43 @@ function intrinsic(layout: Layout, child: UiElement, at: string): string[] {
       node.variables = variables(props.variables)
       node.clock = clock(props.clock)
       break
+    case 'menu':
+      node.kind = Kind.MENU
+      node.menu = {
+        mode:
+          props.mode === 'hold'
+            ? MenuMode.HOLD
+            : props.mode === 'toggle'
+              ? MenuMode.TOGGLE
+              : MenuMode.MANUAL,
+        openLabel: props.openLabel,
+        openRequest: props.openRequest,
+        priority: props.priority,
+      }
+      node.children = place(layout, props.children, `${at}/`)
+      break
+    case 'menuClose':
+      node.kind = Kind.MENU_CLOSE
+      node.children = place(layout, props.children, `${at}/`)
+      break
+    case 'documentInput':
+      node.kind = Kind.DOCUMENT_INPUT
+      node.documentInput = {
+        placeholder: props.placeholder,
+        submitLabel: props.submitLabel,
+      }
+      node.disabled = props.disabled || !props.onSubmit
+      if (props.onSubmit && !node.disabled) {
+        layout.part.documents.set(node.id!, {
+          submit: props.onSubmit,
+          fail: props.onFailure,
+        })
+      }
+      break
+    case 'documentOutput':
+      node.kind = Kind.DOCUMENT_OUTPUT
+      node.documentText = props.text
+      break
     case 'avatar':
       node.kind = Kind.AVATAR
       node.steamId = props.steamId
@@ -1614,7 +2273,26 @@ function intrinsic(layout: Layout, child: UiElement, at: string): string[] {
     case 'slider':
     case 'toggle':
     case 'dropdown':
+    case 'range':
       input(layout, node, child.type, props)
+      break
+    case 'list':
+      node.kind = Kind.LIST
+      node.list = {
+        rowHeight: props.rowHeight,
+        row: template(props.row),
+        focusStyle: wireStyle(props.focusStyle),
+        selectedStyle: wireStyle(props.selectedStyle),
+        selected:
+          typeof props.selected === 'string' ? props.selected : undefined,
+      }
+      layout.part.lists.set(node.id!, {
+        rows: listRows(props.rows ?? []),
+        node,
+      })
+      if (props.onChange) {
+        layout.part.changes.set(node.id!, { handler: props.onChange })
+      }
       break
     case 'image':
       node.kind = Kind.IMAGE
@@ -1631,6 +2309,8 @@ function intrinsic(layout: Layout, child: UiElement, at: string): string[] {
       node.kind = Kind.BUTTON
       node.sound = props.sound
       node.disabled = props.disabled
+      if (props.submits) node.submits = true
+      focus(node, props)
       // A disabled button's press runs nothing, whoever sends it.
       if (props.onPress && !props.disabled) {
         layout.part.presses.set(node.id!, { handler: props.onPress })
@@ -1645,6 +2325,7 @@ function intrinsic(layout: Layout, child: UiElement, at: string): string[] {
       if (props.onAction) {
         layout.part.actions.set(node.id!, { handler: props.onAction })
       }
+      node.bindings = bindings(layout, node.id!, props.bindings)
       break
     default:
       node.kind = Kind.PANEL
@@ -1652,6 +2333,131 @@ function intrinsic(layout: Layout, child: UiElement, at: string): string[] {
   }
   layout.add(node)
   return [node.id!]
+}
+
+/**
+ * template lays row out as a list's row template: its own nodes, the root
+ * named "".
+ */
+function template(row: Child): Node[] {
+  // Lay the row out alone, then rename its root.
+  const own = new Layout(undefined, {
+    parts: new Map(),
+    root: { node: {}, encoded: '' },
+    next: 0,
+  })
+  const top = place(own, row, '')
+  if (top.length !== 1) return []
+  const nodes = [...own.part.nodes.values()].map(({ node }) => node)
+  for (const node of nodes) {
+    if (node.id === top[0]) node.id = ''
+  }
+  return nodes
+}
+
+/**
+ * listRows orders a list's rows by rank, then sort, then key, and indexes
+ * each key's place. Rows already in order are kept as they are, so ordering
+ * a sorted array costs one pass. Each array is ordered once; drawing it again
+ * finds that order.
+ */
+function listRows(source: readonly ListRow[]): Rows {
+  // Reuse the order of an array drawn before.
+  const held = ordered.get(source)
+  if (held) return held
+
+  // Index the keys, noting whether the rows are in order with no key twice.
+  const at = new Map<string, number>()
+  let sorted = true
+  for (let i = 0; i < source.length; i++) {
+    const row = source[i]!
+    if (at.has(row.key) || (i > 0 && compareRows(source[i - 1]!, row) > 0)) {
+      sorted = false
+    }
+    at.set(row.key, i)
+  }
+
+  // Otherwise keep each key's last row, in order.
+  let order = source
+  if (!sorted) {
+    order = [...at.values()].map((i) => source[i]!).sort(compareRows)
+    at.clear()
+    order.forEach((row, i) => at.set(row.key, i))
+  }
+  const rows = { order, at }
+  ordered.set(source, rows)
+  return rows
+}
+
+/** compareRows orders two rows by rank, then sort, then key. */
+function compareRows(a: ListRow, b: ListRow): number {
+  // Compare the ranks, then the sort keys, then the keys.
+  const rank = (a.rank ?? 0) - (b.rank ?? 0)
+  if (rank !== 0) return rank
+  const sort = a.sort ?? ''
+  const other = b.sort ?? ''
+  if (sort !== other) return sort < other ? -1 : 1
+  return a.key < b.key ? -1 : a.key > b.key ? 1 : 0
+}
+
+/**
+ * fillList returns the list's node with the window of its rows: the window
+ * moved back to end at the last row, the list's total, the focused key with
+ * its place while the list holds it, and the selected key only while the
+ * list holds it. A fill with the rows and window of the last returns it.
+ */
+function fillList(
+  list: ListState,
+  window: ListWindow,
+): { node: Node; encoded: string } {
+  // Reuse the last fill of these rows and this window.
+  if (list.filled && list.window === window) return list.filled
+
+  // Clamp the window to the list, ending it at the last row.
+  const { order, at } = list.rows
+  const total = order.length
+  const count = Math.min(window.count, maxWindow, total)
+  const first = Math.min(window.first, total - count)
+
+  // Take the window's rows, then the focus and the selection.
+  const rows: Row[] = []
+  for (let i = first; i < first + count; i++) {
+    const { key, fields } = order[i]!
+    rows.push({ key, fields })
+  }
+  const focusAt = window.focus === '' ? undefined : at.get(window.focus)
+  const selected = list.node.list!.selected
+  const node: Node = {
+    ...list.node,
+    list: {
+      ...list.node.list,
+      first,
+      total,
+      rows,
+      focus: window.focus === '' ? undefined : window.focus,
+      focusAt,
+      selected:
+        selected !== undefined && at.has(selected) ? selected : undefined,
+    },
+  }
+  const value: unknown = node
+  return { node, encoded: JSON.stringify(value) }
+}
+
+/**
+ * fillLists fills each list of part with slot's window of it, and drops the
+ * windows of lists the screen no longer holds.
+ */
+function fillLists(slot: number, part: Part): void {
+  const held = windows.get(slot)
+  for (const [id, list] of part.lists) {
+    const window = held?.get(id) ?? defaultWindow
+    const filled = fillList(list, window)
+    part.nodes.set(id, filled)
+    if (filled !== list.filled) {
+      part.lists.set(id, { ...list, window, filled })
+    }
+  }
 }
 
 /** sparseNode builds a node's common fields, only those props sets. */
@@ -1669,6 +2475,7 @@ function sparseNode(layout: Layout, props: Props, at: string): Node {
   // whether chat hides it.
   if (props.tooltip !== undefined) node.tooltip = props.tooltip
   if (props.hoverSound !== undefined) node.hoverSound = props.hoverSound
+  if (props.measure !== undefined) node.measure = props.measure
   if (props.item) node.item = itemId(props.item)
   if (props.ability?.name) {
     node.ability = itemId(props.ability.name)
@@ -1714,17 +2521,29 @@ function classes(names: string | undefined): string[] | undefined {
   return list.length === 0 ? undefined : list
 }
 
+/** focus sets a control's place in the navigation and its initial focus. */
+function focus(node: Node, props: Props): void {
+  if (props.focusOrder)
+    node.focusOrder = Math.max(0, Math.trunc(props.focusOrder))
+  if (props.initialFocus) node.initialFocus = true
+}
+
 /** input lays out an input of kind from props in node. */
 function input(
   layout: Layout,
   node: Node,
-  kind: 'entry' | 'slider' | 'toggle' | 'dropdown',
+  kind: 'entry' | 'slider' | 'toggle' | 'dropdown' | 'range',
   props: Props,
 ): void {
   // A disabled input's change runs nothing, whoever sends it.
   node.kind = Kind.INPUT
   node.disabled = props.disabled
-  if (props.onChange && !props.disabled) {
+  focus(node, props)
+  if (kind === 'range' && !props.disabled) {
+    if (props.onChange || props.onHold || props.onMove) {
+      layout.part.changes.set(node.id!, { handler: held(props) })
+    }
+  } else if (props.onChange && !props.disabled) {
     layout.part.changes.set(node.id!, { handler: props.onChange })
   }
 
@@ -1764,9 +2583,40 @@ function input(
         case: 'dropdown',
         value: {
           options: [...(props.options ?? [])],
-          selected: props.selected,
+          selected:
+            typeof props.selected === 'number' ? props.selected : undefined,
         },
       }
+      break
+    case 'range':
+      node.input = {
+        case: 'range',
+        value: {
+          handles: (props.handles ?? []).map((handle) => ({
+            name: handle.name,
+            value: Number(handle.value),
+          })),
+          min: props.min,
+          max: props.max,
+          step: props.step,
+        },
+      }
+  }
+}
+
+/**
+ * held returns a range's change handler: a move reaches onMove with every
+ * handle's value, each other phase of a hold reaches onHold, and a release
+ * also reaches onChange.
+ */
+function held(props: Props): ChangeHandler {
+  return (player: Player, event: RangeEvent) => {
+    if (event.phase === 'moved') {
+      props.onMove?.(player, event.values)
+      return
+    }
+    if (event.phase) props.onHold?.(player, event.handle, event.phase)
+    if (event.phase === 'released') props.onChange?.(player, event.values)
   }
 }
 
@@ -1811,6 +2661,51 @@ function clip(value: Clip | undefined): WireClip | undefined {
       },
     },
   }
+}
+
+/**
+ * bindings encodes a layout's bindings in their panels' order, so a redraw
+ * sends the same node, and keeps each bound press's handler in the part's
+ * presses under boundKey.
+ */
+function bindings(
+  layout: Layout,
+  node: string,
+  value: Readonly<Record<string, Binding>> | undefined,
+): BindingNode[] {
+  // Encode each binding, its press as a flag.
+  const encoded: BindingNode[] = []
+  for (const [panel, binding] of Object.entries(value ?? {}).sort(([a], [b]) =>
+    a < b ? -1 : a > b ? 1 : 0,
+  )) {
+    encoded.push({
+      panel,
+      text: binding.text,
+      token: binding.token,
+      variables: variables(binding.variables),
+      visible: binding.visible,
+      classes: classes(binding.class),
+      style: wireStyle(binding.style),
+      image: binding.src,
+      press: binding.onPress !== undefined,
+    })
+
+    // Keep the press's handler.
+    if (binding.onPress) {
+      layout.part.presses.set(boundKey(node, panel), {
+        handler: binding.onPress,
+      })
+    }
+  }
+  return encoded
+}
+
+/**
+ * boundKey names a layout's bound panel among a part's presses: no button's
+ * id holds a space.
+ */
+function boundKey(node: string, panel: string): string {
+  return `${node} ${panel}`
 }
 
 /** variables encodes a localized label's variables as text. */
@@ -1860,9 +2755,7 @@ function diff(previous: Screen | undefined, next: Screen): Change | undefined {
       if (!after?.nodes.has(id)) removed.push(id)
     }
   }
-  if (previous && set.length === 0 && removed.length === 0) {
-    return undefined
-  }
+  if (previous && set.length === 0 && removed.length === 0) return undefined
   return { reset: !previous, set, removed }
 }
 
@@ -1913,6 +2806,12 @@ function align(value: keyof typeof aligns | undefined): Align | undefined {
   return value === undefined ? undefined : aligns[value]
 }
 
+/** gameActions maps each game action to its wire value. */
+const gameActions: Record<GameAction, WireGameAction> = {
+  scoreboard: WireGameAction.SCOREBOARD,
+  extraInfo: WireGameAction.EXTRA_INFO,
+}
+
 /** hudParts maps each part of the game's HUD to its wire value. */
 const hudParts = {
   levelUp: WireHudPart.LEVEL_UP,
@@ -1929,6 +2828,21 @@ const hudParts = {
   minimapPlayers: WireHudPart.MINIMAP_PLAYERS,
   inventory: WireHudPart.INVENTORY,
   crosshair: WireHudPart.CROSSHAIR,
+  castFailed: WireHudPart.CAST_FAILED,
+  eventIndicators: WireHudPart.EVENT_INDICATORS,
+  statusIndicators: WireHudPart.STATUS_INDICATORS,
+  killFeed: WireHudPart.KILL_FEED,
+  objectives: WireHudPart.OBJECTIVES,
+  hints: WireHudPart.HINTS,
+  offscreenAttackers: WireHudPart.OFFSCREEN_ATTACKERS,
+  damagedTarget: WireHudPart.DAMAGED_TARGET,
+  damageReport: WireHudPart.DAMAGE_REPORT,
+  testingTools: WireHudPart.TESTING_TOOLS,
+  playtestNotice: WireHudPart.PLAYTEST_NOTICE,
+  shopPrompt: WireHudPart.SHOP_PROMPT,
+  unitMarkers: WireHudPart.UNIT_MARKERS,
+  flexSlotNotice: WireHudPart.FLEX_SLOT_NOTICE,
+  abilityReminders: WireHudPart.ABILITY_REMINDERS,
   all: WireHudPart.ALL,
 } as const
 

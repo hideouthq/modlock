@@ -1,7 +1,14 @@
 import type { JsonObject } from '@aptre/protobuf-es-lite'
 import { beforeEach, expect, setSystemTime, test } from 'bun:test'
 
-import { HudPart, Screen } from '../../src/wasm/ui/ui.pb.js'
+import {
+  ActionPhase,
+  GameAction,
+  HudPart,
+  Overlay,
+  Screen,
+} from '../../src/wasm/ui/ui.pb.js'
+import { ClassAction, gameActionCommand, GameActions } from './actions.js'
 import { Bridge } from './bridge.js'
 import {
   actionCommand,
@@ -35,13 +42,27 @@ import {
   Cursor,
   cursorAsks,
   cursorFreed,
+  gameActionMods,
   heroInHud,
   hiddenParts,
+  overlayMods,
 } from './hud.js'
+import {
+  overlayCommand,
+  OverlayFollow,
+  OverlayReader,
+  stockOf,
+} from './overlay.js'
+import {
+  maxPlacementLine,
+  PlacementFollow,
+  placementCommands,
+} from './placement.js'
 import { decodeUtf8 } from './packed.js'
 import { NativeChanges, savedAttribute } from './native.js'
 import { ScreenHold } from './hold.js'
 import { Frame } from '../stream.pb.js'
+import { Timelines } from './timeline.js'
 
 test('unloads layouts before removing, replacing or reloading their ancestors', () => {
   const root = new FakePanel('Panel', 'ModlockUi')
@@ -162,20 +183,39 @@ class FakePanel {
   value = 0
   actuallayoutwidth = 200
   actualuiscale_x = 2
+  actuallayoutheight = 0
   GetPositionWithinWindow() {
     return { x: 100, y: 0 }
   }
   checked = false
   /**
    * sheet is what the panel's style sheets draw under its classes: the
-   * game's own switch, which never writes the inline value.
+   * game's own switch, which never writes the inline value. Null is sheets
+   * that name no visibility for the panel, where it keeps what it last drew.
    */
-  sheet = true
+  get sheet(): boolean | null {
+    return this.sheets
+  }
+  set sheet(shown: boolean | null) {
+    this.sheets = shown
+    this.paint()
+  }
+  private sheets: boolean | null = true
+  /** drawn is what the panel draws, which Panorama keeps when nothing names it. */
+  private drawn = true
+  private paint() {
+    const inline = this.style.visibility
+    this.drawn =
+      inline != null ? inline === 'visible' : (this.sheets ?? this.drawn)
+  }
   image = ''
   url = ''
   layout = ''
   valid = true
-  // As Panorama does, a visibility it cannot parse throws.
+  /**
+   * style repaints the panel on each visibility write, and as Panorama does,
+   * a visibility it cannot parse throws.
+   */
   readonly style = new Proxy<Record<string, string | null>>(
     {},
     {
@@ -185,6 +225,7 @@ class FakePanel {
         if (name === 'visibility' && value === undefined)
           throw new Error('Invalid value')
         style[name] = value ?? null
+        if (name === 'visibility') this.paint()
         return true
       },
     },
@@ -197,6 +238,19 @@ class FakePanel {
   options: FakePanel[] = []
   selected = ''
   deleteSeconds = -1
+  focused = false
+
+  BHasKeyFocus() {
+    return this.focused
+  }
+  BHasDescendantKeyFocus(): boolean {
+    return this.children.some(
+      (child) => child.BHasKeyFocus() || child.BHasDescendantKeyFocus(),
+    )
+  }
+  SetFocus() {
+    this.focused = true
+  }
 
   constructor(
     readonly paneltype: string,
@@ -205,12 +259,12 @@ class FakePanel {
   ) {}
 
   /**
-   * visible is Panorama's: it reads the inline visibility over the sheets
-   * and writes the inline value, which then outlives every class change.
+   * visible is Panorama's: it reads the drawn visibility, the inline value
+   * over the sheets, and writes the inline value, which then outlives every
+   * class change.
    */
   get visible() {
-    const inline = this.style.visibility
-    return inline === 'collapse' ? false : inline === 'visible' || this.sheet
+    return this.drawn
   }
   set visible(shown: boolean) {
     this.style.visibility = shown ? 'visible' : 'collapse'
@@ -255,7 +309,10 @@ class FakePanel {
   GetAttributeString(name: string, fallback: string) {
     return this.attributes.get(name) ?? fallback
   }
+  /** built builds the panels a loaded layout's file holds, if a test sets it. */
+  static built: ((panel: FakePanel) => void) | null = null
   BLoadLayout(path: string) {
+    FakePanel.built?.(this)
     this.layout = path
     return !path.includes('missing')
   }
@@ -319,12 +376,16 @@ const dispatched: string[][] = []
 /** messages holds each line $.Msg logged. */
 const messages: string[] = []
 
+/** mouseX is where $.MousePosition puts the pointer across the window. */
+let mouseX = 200
+
 beforeEach(() => {
   // Forget the last test's calls and install a fake $.
   handlers.clear()
   scheduled.clear()
   dispatched.length = 0
   messages.length = 0
+  mouseX = 200
   let handles = 0
   Object.assign(globalThis, {
     $: {
@@ -332,7 +393,7 @@ beforeEach(() => {
         messages.push(values.join(' '))
       },
       MousePosition() {
-        return { x: 200, y: 0 }
+        return { x: mouseX, y: 0 }
       },
       CreatePanel(
         ...args: [string, FakePanel, string, Record<string, string>?]
@@ -838,10 +899,7 @@ test('plays each cue once, cuts it on time and stops it as the player leaves', (
     new FakePanel('Panel', 'ModlockUi'),
     () => {},
   )
-  const cues = (
-    generation: number,
-    ...list: [number, string, number?, number?][]
-  ) =>
+  const cues = (generation: number, ...list: [number, string, number?][]) =>
     Screen.fromJson({
       trees: [
         {
@@ -850,11 +908,10 @@ test('plays each cue once, cuts it on time and stops it as the player leaves', (
           nodes: [
             {
               id: '',
-              cues: list.map(([number, sound, seconds, delay]) => ({
+              cues: list.map(([number, sound, seconds]) => ({
                 number,
                 sound,
                 seconds: seconds ?? 0,
-                delay: delay ?? 0,
               })),
             },
           ],
@@ -901,18 +958,197 @@ test('plays each cue once, cuts it on time and stops it as the player leaves', (
   drawing.draw(cues(2, [1, 'Fresh'], [2, 'Next'], [3, 'Missed']))
   drawing.draw(cues(2, [1, 'Fresh'], [2, 'Next'], [3, 'Missed'], [4, 'Last']))
   expect(sounds).toEqual(['play Next 6', 'stop 6', 'play Last 7'])
+})
 
-  // A delayed cue plays once its time comes; one whose mod leaves first
-  // never plays.
-  sounds.length = 0
-  drawing.draw(cues(2, [4, 'Last'], [5, 'Tick', 0, 0.2]))
+test('runs a timeline: restarts it, cancels it and joins it on reload', () => {
+  // Draw a banner a timeline shows at once, dims at 1s and sounds at 2s;
+  // each step's look replaces the last one's for its node.
+  setSystemTime(new Date(1_000_000))
+  const sounds: string[] = []
+  const root = new FakePanel('Panel', 'ModlockUi')
+  const game = {
+    ...$,
+    PlaySound(sound: string) {
+      sounds.push(sound)
+      return sounds.length
+    },
+    StopSound() {},
+  }
+  const drawing = new Drawing(game, root, () => {})
+  const timed = (run: number | null, generation = 1) =>
+    Screen.fromJson({
+      trees: [
+        {
+          mod: 'arena',
+          generation: String(generation),
+          nodes: [
+            {
+              id: '',
+              children: ['banner'],
+              timelines:
+                run === null
+                  ? []
+                  : [
+                      {
+                        id: 'intro',
+                        run,
+                        steps: [
+                          { at: 0, measure: 'banner', classes: ['Shown'] },
+                          {
+                            at: 1,
+                            measure: 'banner',
+                            classes: ['Shown'],
+                            style: { opacity: 0.5 },
+                          },
+                          { at: 2, sound: 'Gong' },
+                        ],
+                      },
+                    ],
+            },
+            {
+              id: 'banner',
+              kind: 'KIND_LABEL',
+              text: 'Fight',
+              measure: 'banner',
+            },
+          ],
+        },
+      ],
+    })
+  const banner = () => root.children[0]!.children[0]!
+
+  // The first screen joins the run at its end: its looks, and no sound.
+  drawing.draw(timed(1))
+  expect(banner().classes).toContain('Shown')
+  expect(banner().style.opacity).toBe('0.5')
   expect(sounds).toEqual([])
+
+  // A rise in run clears the last looks and plays the steps on time.
+  drawing.draw(timed(2))
+  expect(banner().classes).toContain('Shown')
+  expect(banner().style.opacity).toBe('1')
+  setSystemTime(new Date(1_001_000))
   runScheduled()
-  expect(sounds).toEqual(['play Tick 8'])
-  drawing.draw(cues(2, [5, 'Tick', 0, 0.2], [6, 'Late', 0, 0.2]))
+  expect(banner().style.opacity).toBe('0.5')
+  expect(sounds).toEqual([])
+
+  // A restart mid-run starts over, and a cancel, which drops the timeline, before the sound takes back
+  // every look and plays nothing.
+  drawing.draw(timed(3))
+  expect(banner().style.opacity).toBe('1')
+  drawing.draw(timed(null))
+  setSystemTime(new Date(1_005_000))
+  runScheduled()
+  expect(banner().classes).not.toContain('Shown')
+  expect(sounds).toEqual([])
+
+  // A run that finishes plays its sound once and keeps its last looks.
+  drawing.draw(timed(4))
+  setSystemTime(new Date(1_008_000))
+  runScheduled()
+  runScheduled()
+  expect(sounds).toEqual(['Gong'])
+  expect(banner().classes).toContain('Shown')
+
+  // A new lifetime plays its runs from the start.
+  drawing.draw(timed(1, 2))
+  expect(banner().style.opacity).toBe('1')
+  setSystemTime(new Date(1_011_000))
+  runScheduled()
+  runScheduled()
+  expect(sounds).toEqual(['Gong', 'Gong'])
+
+  // A mod gone from the screen takes its looks with it.
   drawing.draw(null)
+  drawing.draw(timed(1, 2))
+  expect(sounds).toEqual(['Gong', 'Gong'])
+})
+
+test("holds a game-clock timeline while the host's screen is paused", () => {
+  // A mod's lifetime starts while the game is paused, then runs a timeline on
+  // the game's clock whose one step comes a second in.
+  setSystemTime(new Date(1_000_000))
+  const root = new FakePanel('Panel', 'ModlockUi')
+  const drawing = new Drawing($, root, () => {})
+  const held = (paused: boolean, timed: boolean) =>
+    Screen.fromJson({
+      paused,
+      trees: [
+        {
+          mod: 'arena',
+          generation: '1',
+          nodes: [
+            {
+              id: '',
+              children: ['banner'],
+              timelines: timed
+                ? [
+                    {
+                      id: 'intro',
+                      run: 1,
+                      clock: 'TIMELINE_CLOCK_GAME',
+                      steps: [{ at: 1, measure: 'banner', classes: ['Shown'] }],
+                    },
+                  ]
+                : [],
+            },
+            { id: 'banner', kind: 'KIND_LABEL', measure: 'banner' },
+          ],
+        },
+      ],
+    })
+  const banner = () => root.children[0]!.children[0]!
+  drawing.draw(held(true, false))
+  drawing.draw(held(true, true))
+
+  // Five seconds of pause show nothing; the resume runs the last second.
+  setSystemTime(new Date(1_005_000))
   runScheduled()
-  expect(sounds).toEqual(['play Tick 8', 'stop 7', 'stop 8'])
+  expect(banner().classes).not.toContain('Shown')
+  drawing.draw(held(false, true))
+  setSystemTime(new Date(1_006_500))
+  runScheduled()
+  expect(banner().classes).toContain('Shown')
+})
+
+test('holds a game-clock timeline through a pause and not a wall-clock one', () => {
+  // Run two timelines with one step at 2s on a clock the test moves.
+  let time = 0
+  const waits: (() => void)[] = []
+  const looked: string[] = []
+  const timelines = new Timelines(
+    {
+      schedule: (_, callback) => waits.push(callback),
+      now: () => time,
+      look: (node) => looked.push(node),
+      play: () => {},
+    },
+    false,
+  )
+  const step = (measure: string) => [{ at: 2, measure, classes: ['On'] }]
+  timelines.draw([
+    { id: 'game', run: 1, clock: 1, steps: step('a') },
+    { id: 'wall', run: 1, clock: 0, steps: step('b') },
+  ] as never)
+  const wake = () => waits.splice(0).forEach((callback) => callback())
+
+  // A second in, the game pauses for five; only the wall clock moves on.
+  time = 1
+  timelines.pause(true)
+  expect(timelines.state('game')).toBe('held')
+  time = 6
+  wake()
+  expect(looked).toEqual(['b'])
+  expect(timelines.state('wall')).toBe('done')
+
+  // Unpaused, the game clock needs its last second.
+  timelines.pause(false)
+  wake()
+  expect(timelines.state('game')).toBe('running')
+  time = 7
+  wake()
+  expect(looked).toEqual(['b', 'a'])
+  expect(timelines.state('game')).toBe('done')
 })
 
 test("runs a label's clock in the game and restarts it when the mod changes it", () => {
@@ -970,13 +1206,16 @@ test('draws inputs, avatars and game text, and sends edits', () => {
   const drawing = new Drawing(
     $,
     root,
-    () => {},
+    (mod, node) => changes.push(pressCommand(mod, node)),
     undefined,
     (mod, node, value) => changes.push(inputCommand(mod, node, value)),
   )
   const tree = (name: string, disabled = false) =>
     screen(
-      { id: '', children: ['name', 'volume', 'ready', 'team', 'face', 'hero'] },
+      {
+        id: '',
+        children: ['name', 'volume', 'ready', 'team', 'face', 'hero', 'save'],
+      },
       {
         id: 'name',
         kind: 'KIND_INPUT',
@@ -1001,9 +1240,11 @@ test('draws inputs, avatars and game text, and sends edits', () => {
         token: '#Citadel_HeroName_Haze',
         variables: { count: '3' },
       },
+      { id: 'save', kind: 'KIND_BUTTON', text: 'Save' },
     )
   drawing.draw(tree('Ana'))
-  const [name, volume, ready, team, face, hero] = root.children[0]!.children
+  const [name, volume, ready, team, face, hero, save] =
+    root.children[0]!.children
 
   // Each control is made with its bounds and shows the mod's value.
   expect(name!.paneltype).toBe('TextEntry')
@@ -1048,7 +1289,8 @@ test('draws inputs, avatars and game text, and sends edits', () => {
   name!.events.get('ontextentrychange')!()
   expect(placeholder.visible).toBe(true)
 
-  // Focus brightens the border until the entry lets the keyboard go.
+  // Focus brightens the border until the entry lets the keyboard go, and
+  // letting it go sends the cleared text at once.
   name!.events.get('onfocus')!()
   expect(name!.style.border).toBe('2px solid rgba(255, 239, 215, 0.700)')
   name!.events.get('onblur')!()
@@ -1066,8 +1308,26 @@ test('draws inputs, avatars and game text, and sends edits', () => {
   team!.events.get('oninputsubmit')!()
   runScheduled()
   expect(changes).toEqual([
+    // Letting the keyboard go committed the cleared entry.
+    'modlockinput arena name ',
     'modlockinput arena ready 1',
     'modlockinput arena team 0',
+    `modlockinput arena name ${Buffer.from('Anaïs').toString('base64url')}`,
+  ])
+
+  // A press right after typing carries the typed text first, and an entry
+  // that lets the keyboard go sends what it shows at once.
+  changes.length = 0
+  name!.text = 'Anaïs?'
+  name!.events.get('ontextentrychange')!()
+  save!.events.get('onactivate')!()
+  name!.text = 'Anaïs'
+  name!.events.get('ontextentrychange')!()
+  name!.events.get('onblur')!()
+  runScheduled()
+  expect(changes).toEqual([
+    `modlockinput arena name ${Buffer.from('Anaïs?').toString('base64url')}`,
+    'modlockpress arena save',
     `modlockinput arena name ${Buffer.from('Anaïs').toString('base64url')}`,
   ])
 
@@ -1135,6 +1395,224 @@ test("a layout's press names its mod, node and action and carries a short payloa
   expect(actionCommand('arena', 'a;quit', 'vote', '')).toBe('')
 })
 
+test('ranges follow a dragged handle and report it by name', () => {
+  // Set up a renderer that reports the values it sends, under a stock
+  // overlay the test opens.
+  const root = new FakePanel('Panel', 'ModlockUi')
+  const changes: InputValue[] = []
+  let stock: 'escape' | 'other' | null = null
+  const drawing = new Drawing(
+    $,
+    root,
+    () => {},
+    undefined,
+    (_mod, _node, value) => changes.push(value),
+    {
+      allowed: () => true,
+      stock: () => stock,
+      capture: () => {},
+      resume: () => {},
+    },
+  )
+  const delay = (values: number[], disabled = false) =>
+    screen(
+      { id: '', children: ['delay'] },
+      {
+        id: 'delay',
+        kind: 'KIND_INPUT',
+        disabled,
+        range: {
+          handles: ['min', 'favored', 'max'].map((name, index) => ({
+            name,
+            value: values[index]!,
+          })),
+          max: 1,
+          step: 0.25,
+        },
+      },
+    )
+  // The track starts at x 100 and spans 400 window pixels.
+  // The track starts at window pixel 100 and is 200 window pixels wide.
+  const point = (fraction: number) => {
+    mouseX = 100 + fraction * 200
+  }
+  // Raising a knob reorders the panel's children, so read the knobs in
+  // handle order as the control built them.
+  let built: FakePanel[] = []
+  const knobs = (panel: FakePanel) => {
+    built = panel.children.filter((child) => child.id === 'RangeKnob')
+    return built
+  }
+  const shown = () => built.map((knob) => knob.style.x)
+  const grab = (knob: FakePanel) =>
+    handlers.get(knob)!.get('DragStart')!('knob', {
+      displayPanel: null,
+      offsetX: 0,
+      offsetY: 0,
+    })
+  const drop = (knob: FakePanel) => handlers.get(knob)!.get('DragEnd')!()
+
+  // Each knob sits at its value's share of the track.
+  drawing.draw(delay([0, 0.5, 1]))
+  let panel = root.children[0]!.children[0]!
+  const [low, favored, high] = knobs(panel)
+  expect(shown()).toEqual(['0.000%', '50.000%', '100.000%'])
+  expect(favored!.properties).toEqual({ draggable: 'true' })
+
+  // A grab reports the handle and moves it to the pointer at once, snapped,
+  // reporting the move.
+  point(0.3)
+  expect(grab(favored!)).toBe(true)
+  expect(changes).toEqual([
+    {
+      case: 'range',
+      value: { phase: ActionPhase.PRESSED, handle: 'favored', values: [] },
+    },
+    {
+      case: 'range',
+      value: {
+        phase: ActionPhase.MOVED,
+        handle: 'favored',
+        values: [0, 0.25, 1],
+      },
+    },
+  ])
+  expect(shown()[1]).toBe('25.000%')
+
+  // Past the track's end, the handle stops at its neighbor and reports the
+  // move, and a redraw leaves the held handle where the player has it. A
+  // handle that holds still reports nothing more.
+  point(1.4)
+  runScheduled()
+  expect(shown()[1]).toBe('100.000%')
+  expect(changes[changes.length - 1]).toEqual({
+    case: 'range',
+    value: { phase: ActionPhase.MOVED, handle: 'favored', values: [0, 1, 1] },
+  })
+  expect(inputCommand('arena', 'delay', changes[changes.length - 1]!)).toBe(
+    'modlockinput arena delay range:4:favored:0,1,1',
+  )
+  const moved = changes.length
+  drawing.draw(delay([0, 0.75, 1]))
+  expect(root.children[0]!.children[0]).toBe(panel)
+  runScheduled()
+  expect(shown()[1]).toBe('100.000%')
+  expect(changes.length).toBe(moved)
+
+  // Letting go reports every value, and ends the drag's panel.
+  expect(drop(favored!)).toBe(true)
+  expect(changes[changes.length - 1]).toEqual({
+    case: 'range',
+    value: {
+      phase: ActionPhase.RELEASED,
+      handle: 'favored',
+      values: [0, 1, 1],
+    },
+  })
+  expect(inputCommand('arena', 'delay', changes[changes.length - 1]!)).toBe(
+    'modlockinput arena delay range:2:favored:0,1,1',
+  )
+  expect(panel.children.some((child) => child.id === 'RangeGhost')).toBe(false)
+  expect(drop(favored!)).toBe(false)
+
+  // A stack of knobs gives up the one that can move the way the pointer went.
+  drawing.draw(delay([0, 0, 1]))
+  expect(shown()).toEqual(['0.000%', '0.000%', '100.000%'])
+  point(0.5)
+  expect(grab(low!)).toBe(true)
+  expect(changes[changes.length - 2]).toEqual({
+    case: 'range',
+    value: { phase: ActionPhase.PRESSED, handle: 'favored', values: [] },
+  })
+  expect(shown()).toEqual(['0.000%', '50.000%', '100.000%'])
+
+  // A stock overlay cancels the hold and puts the mod's values back.
+  stock = 'other'
+  runScheduled()
+  expect(changes[changes.length - 1]).toEqual({
+    case: 'range',
+    value: { phase: ActionPhase.CANCELLED, handle: 'favored', values: [] },
+  })
+  expect(shown()).toEqual(['0.000%', '0.000%', '100.000%'])
+  const sent = changes.length
+  expect(drop(low!)).toBe(false)
+
+  // Under the overlay a knob cannot be grabbed.
+  expect(grab(high!)).toBe(false)
+  stock = null
+
+  // A control that goes mid-drag reports nothing after its grab and first
+  // move, and drawn again shows the mod's values on a new panel.
+  expect(grab(high!)).toBe(true)
+  drawing.draw(screen({ id: '' }))
+  runScheduled()
+  expect(drop(high!)).toBe(false)
+  expect(changes.length).toBe(sent + 2)
+  drawing.draw(delay([0.25, 0.5, 0.75]))
+  panel = root.children[0]!.children[0]!
+  expect(knobs(panel)[2]).not.toBe(high)
+  expect(shown()).toEqual(['25.000%', '50.000%', '75.000%'])
+
+  // Disabling the control cancels a hold, and a disabled knob holds still.
+  expect(grab(knobs(panel)[0]!)).toBe(true)
+  drawing.draw(delay([0.25, 0.5, 0.75], true))
+  expect(changes[changes.length - 1]).toEqual({
+    case: 'range',
+    value: { phase: ActionPhase.CANCELLED, handle: 'min', values: [] },
+  })
+  expect(grab(built[0]!)).toBe(false)
+
+  // Left and right step the active handle by the track's step and report
+  // every value at once, stopping at its neighbor.
+  drawing.draw(delay([0.25, 0.5, 0.75]))
+  const press = (event: string) => panel.events.get(event)!()
+  press('onfocus')
+  expect(built[0]!.style.border).toBe('2px solid #ffffff')
+  press('onmoveright')
+  expect(changes[changes.length - 1]).toEqual({
+    case: 'range',
+    value: {
+      phase: ActionPhase.RELEASED,
+      handle: 'min',
+      values: [0.5, 0.5, 0.75],
+    },
+  })
+  const stepped = changes.length
+  press('onmoveright')
+  expect(changes.length).toBe(stepped)
+  expect(shown()).toEqual(['50.000%', '50.000%', '75.000%'])
+
+  // Confirm makes the next handle active, which stops at the track's end.
+  press('onactivate')
+  press('onactivate')
+  expect(built[0]!.style.border).toBe(null)
+  expect(built[2]!.style.border).toBe('2px solid #ffffff')
+  press('onmoveright')
+  press('onmoveright')
+  expect(changes.length).toBe(stepped + 1)
+  expect(changes[changes.length - 1]).toEqual({
+    case: 'range',
+    value: {
+      phase: ActionPhase.RELEASED,
+      handle: 'max',
+      values: [0.5, 0.5, 1],
+    },
+  })
+
+  // A redraw of the mod's old values leaves the step shown, and a stock
+  // overlay or a disabled control takes no step.
+  drawing.draw(delay([0.25, 0.5, 0.75]))
+  expect(shown()).toEqual(['50.000%', '50.000%', '100.000%'])
+  stock = 'other'
+  press('onmoveleft')
+  stock = null
+  drawing.draw(delay([0.5, 0.5, 1], true))
+  press('onmoveleft')
+  expect(changes.length).toBe(stepped + 1)
+  press('onblur')
+  expect(built[2]!.style.border).toBe(null)
+})
+
 test('sliders map native fractions to ranges and send scoped wheel anchors', () => {
   // Set up a renderer that reports the values it sends.
   const root = new FakePanel('Panel', 'ModlockUi')
@@ -1176,16 +1654,18 @@ test('sliders map native fractions to ranges and send scoped wheel anchors', () 
     value: Math.fround(161.65),
   })
 
-  // A wheel event carries the scaled pointer position, without a seek.
+  // A wheel event carries the pointer's share of the slider, without a seek:
+  // the pointer at window pixel 200 is halfway along a slider 200 pixels wide
+  // from pixel 100.
   const before = panel.value
   expect(handlers.get(panel)!.get('ScrollUp')!()).toBe(true)
   expect(changes[changes.length - 1]).toEqual({
     case: 'wheel',
-    value: { delta: 1, fraction: 0.25 },
+    value: { delta: 1, fraction: 0.5 },
   })
   expect(panel.value).toBe(before)
   expect(inputCommand('arena', 'time', changes[changes.length - 1]!)).toBe(
-    'modlockinput arena time wheel:1:0.25',
+    'modlockinput arena time wheel:1:0.5',
   )
 
   // Leave a seek awaiting the mod's echo.
@@ -1407,11 +1887,35 @@ function gameHud() {
   const clip = add(crosshair, 'ammo_panel')
   const lowAmmo = add(game, 'low_ammo_label')
 
-  // Lay out the souls, the minimap, the abilities and the stats.
+  // Lay out the souls, the minimap, the abilities, the stats and the notices.
   const souls = add(game, 'gold_and_ap_container')
   const minimap = add(game, 'minimap_persp')
   const abilities = add(game, 'AbilitiesContainer')
   const stats = add(game, 'hudPlayerStats')
+  const castFailed = add(game, 'cast_failed_box')
+  const indicators = add(game, 'HudEventIndicatorsPanel')
+
+  // Lay out the feed, an objective bar, the shop's prompt beside the
+  // Broker's, and the notices' toasts.
+  const killFeed = add(game, 'DataFeed')
+  const objective = add(game, 'objectives_health_friendly')
+  const actions = add(game, 'context_action_container')
+  const shopPrompt = add(actions, '', 'action_upgrade', 'context_action')
+  const brokerPrompt = add(
+    actions,
+    '',
+    'action_corrupted_shop',
+    'context_action',
+  )
+  const toasts = add(game, 'ToastManager')
+  add(game, 'EscapeMenu')
+  const announced = add(announcements, 'ToastManager')
+  const unlockReminder = add(
+    abilities,
+    '',
+    'unlockMessage',
+    'upgradeReminderUI',
+  )
   return {
     game,
     add,
@@ -1423,6 +1927,9 @@ function gameHud() {
     boon,
     scores,
     chat,
+    announced,
+    unlockReminder,
+    actions,
     crosshair,
     clip,
     lowAmmo,
@@ -1430,6 +1937,13 @@ function gameHud() {
     minimap,
     abilities,
     stats,
+    castFailed,
+    indicators,
+    killFeed,
+    objective,
+    shopPrompt,
+    brokerPrompt,
+    toasts,
   }
 }
 
@@ -1544,22 +2058,89 @@ test("hides the game's HUD parts while a live screen claims them", () => {
   expect(hud.scores.attributes.get(HIDDEN_MARK)).toBe('')
   expect(hud.bars.visible).toBe(true)
 
-  // The souls, minimap, abilities and stats hide whole.
+  // The souls, minimap, abilities, stats and notices hide whole.
   stock.screen(
     parts(
       'HUD_PART_SOULS',
       'HUD_PART_MINIMAP',
       'HUD_PART_ABILITIES',
       'HUD_PART_STATS',
+      'HUD_PART_CAST_FAILED',
+      'HUD_PART_EVENT_INDICATORS',
     ),
   )
-  for (const panel of [hud.souls, hud.minimap, hud.abilities, hud.stats])
-    expect(panel.visible).toBe(false)
+  const whole = [
+    hud.souls,
+    hud.minimap,
+    hud.abilities,
+    hud.stats,
+    hud.castFailed,
+    hud.indicators,
+  ]
+  for (const panel of whole) expect(panel.visible).toBe(false)
   expect(hud.health.visible).toBe(true)
+
+  // Status indicators hide only the crowd control ones, and one the game
+  // floats later hides on the next tick.
+  const stun = hud.add(hud.indicators, '', 'WindowRoot', 'Stunned')
+  const damage = hud.add(hud.indicators, '', 'WindowRoot', 'cumulative')
+  stock.screen(parts('HUD_PART_STATUS_INDICATORS'))
+  expect(stun.visible).toBe(false)
+  expect(damage.visible).toBe(true)
+  expect(hud.indicators.visible).toBe(true)
+  const silence = hud.add(hud.indicators, '', 'WindowRoot', 'Silenced')
+  runScheduled()
+  expect(silence.visible).toBe(false)
+
+  // The shop's prompt hides and the Broker's stays; a flex slot's notice
+  // the game shows later hides on the next tick, and its other toasts stay.
+  const toast = $.CreatePanel('Panel', hud.toasts, '') as unknown as FakePanel
+  stock.screen(
+    parts(
+      'HUD_PART_KILL_FEED',
+      'HUD_PART_OBJECTIVES',
+      'HUD_PART_SHOP_PROMPT',
+      'HUD_PART_FLEX_SLOT_NOTICE',
+      'HUD_PART_ABILITY_REMINDERS',
+    ),
+  )
+  const parted = [hud.killFeed, hud.objective, hud.shopPrompt]
+  for (const panel of parted) expect(panel.visible).toBe(false)
+  expect(hud.brokerPrompt.visible).toBe(true)
+  const flex = $.CreatePanel(
+    'CitadelFlexUnlockMessage',
+    hud.toasts,
+    '',
+  ) as unknown as FakePanel
+  // The announcements' toasts wrap a notice in a toast panel of their own.
+  const wrapper = $.CreatePanel(
+    'Panel',
+    hud.announced,
+    '',
+  ) as unknown as FakePanel
+  $.CreatePanel('CitadelFlexUnlockMessage', wrapper, '')
+  runScheduled()
+  expect(flex.visible).toBe(false)
+  expect(wrapper.visible).toBe(false)
+  expect(toast.visible).toBe(true)
+  expect(hud.toasts.visible).toBe(true)
+  expect(hud.unlockReminder.visible).toBe(false)
+  expect(hud.abilities.visible).toBe(true)
 
   // A relay that ended shows everything again, and the ticks stop.
   stock.screen(null)
-  for (const panel of [hud.souls, hud.boon, later, hud.clip])
+  for (const panel of [
+    ...whole,
+    ...parted,
+    hud.boon,
+    later,
+    hud.clip,
+    stun,
+    silence,
+    flex,
+    wrapper,
+    hud.unlockReminder,
+  ])
     expect(panel.visible).toBe(true)
   runScheduled()
   expect(scheduled.size).toBe(0)
@@ -1761,6 +2342,28 @@ test('gives a named part back to its sheets whatever a script left on it', () =>
     expect(kills.visible).toBe(true)
   }
 
+  // A panel whose sheets name no visibility, as the top bar's portraits,
+  // keeps what it last drew, so it draws again after the restore, also when
+  // a script cleared the guard's collapse with null first; one the sheets
+  // hide, as the street brawl box outside that mode, stays hidden.
+  for (const cleared of [false, true]) {
+    const hud = gameHud()
+    const bar = hud.scores.GetParent()!
+    const teams = hud.add(bar, 'TeamsContainer')
+    const brawl = hud.add(bar, 'StretBrawlContainer')
+    teams.sheet = null
+    brawl.sheet = false
+    const stock = new StockGuard(hud.game, clock())
+    stock.screen(parts('HUD_PART_TOP_BAR'))
+    expect(teams.visible).toBe(false)
+    if (cleared) teams.style.visibility = null
+    expect(teams.visible).toBe(false)
+    stock.screen([])
+    expect(teams.style.visibility).toBeNull()
+    expect(teams.visible).toBe(true)
+    expect(brawl.visible).toBe(false)
+  }
+
   // A collapse an earlier release recorded on the bar goes too.
   const hud = gameHud()
   hud.scores.style.visibility = 'collapse'
@@ -1857,7 +2460,7 @@ test("hides the hero picker and the Broker's countdown", () => {
   hud.game.parent = top
   top.children.push(hud.game)
   const picker = hud.add(hud.game, 'join_team')
-  const actions = hud.add(hud.game, 'context_action_container')
+  const actions = hud.actions
   const popup = hud.add(top, 'ModsCorruptContainer')
   const countdown = hud.add(popup, 'Countdown')
   const stock = new StockGuard(hud.game, clock())
@@ -2145,6 +2748,158 @@ test('loads layouts and style sheets a host allows and hands them data', () => {
   const bareRoot = new FakePanel('Panel', 'ModlockUi')
   new Drawing($, bareRoot, () => {}).draw(sheets(['hud.css'], []))
   expect(bareRoot.children[0]!.layout).toBe('')
+})
+
+test("binds a layout's named panels and hears only their current presses", () => {
+  // The layout's file builds a button and a label with the author's text.
+  const author = (panel: FakePanel) => {
+    for (const [type, id] of [
+      ['Button', 'buy'],
+      ['Label', 'price'],
+    ]) {
+      const child = new FakePanel(type!, id!)
+      child.text = `author ${id}`
+      child.parent = panel
+      panel.children.push(child)
+    }
+  }
+  FakePanel.built = author
+  try {
+    // Draw the layout with three bindings, one naming no panel.
+    const root = new FakePanel('Panel', 'ModlockUi')
+    const presses: string[] = []
+    const drawing = new Drawing(
+      $,
+      root,
+      (mod, node, action) => presses.push(`${mod}:${node}:${action}`),
+      {
+        url: (_, path) => `file://arena/${path}`,
+        addon: () => 'arena',
+        unloaded: () => {},
+      },
+    )
+    let data = ''
+    const draw = (...bindings: JsonObject[]) =>
+      drawing.draw(
+        screen(
+          { id: '', children: ['a'] },
+          { id: 'a', kind: 'KIND_LAYOUT', layout: 'shop.xml', data, bindings },
+        ),
+      )
+    draw(
+      { panel: 'buy', visible: false, press: true },
+      { panel: 'price', text: '300' },
+      { panel: 'ghost', text: 'gone' },
+    )
+    const layout = root.children[0]!.children[0]!
+    let [buy, price] = layout.children
+    expect(buy!.visible).toBe(false)
+    expect(price!.text).toBe('300')
+    expect(buy!.text).toBe('author buy')
+    expect(messages).toEqual(['[Modlock] arena shop.xml has no panel ghost'])
+
+    // A press on the bound button reaches the mod by the panel's name.
+    handlers.get(buy!)!.get('Activated')!()
+    expect(presses).toEqual(['arena:a:buy'])
+
+    // A change applies; a press the draw no longer binds stays here, and a
+    // missing panel logs only once.
+    draw(
+      { panel: 'buy', visible: true },
+      { panel: 'price', text: '400' },
+      { panel: 'ghost', text: 'gone' },
+    )
+    expect(buy!.visible).toBe(true)
+    expect(price!.text).toBe('400')
+    handlers.get(buy!)!.get('Activated')!()
+    expect(presses).toEqual(['arena:a:buy'])
+    expect(messages).toHaveLength(1)
+
+    // A binding the mod drops gives the panel back the author's text.
+    draw({ panel: 'buy', press: true })
+    expect(price!.text).toBe('author price')
+    expect(buy!.style.visibility).toBe('visible')
+
+    // When the script builds its panels anew as it reads new data, every
+    // binding applies again in the same draw.
+    const dispatch = $.DispatchEvent.bind($)
+    $.DispatchEvent = (...args: Parameters<typeof dispatch>) => {
+      while (layout.children.length > 0) layout.children[0]!.DeleteAsync(0)
+      author(layout)
+      dispatch(...args)
+    }
+    data = '{"gold":1}'
+    draw({ panel: 'buy', press: true }, { panel: 'price', text: '500' })
+    $.DispatchEvent = dispatch
+    ;[buy, price] = layout.children
+    expect(price!.text).toBe('500')
+    handlers.get(buy!)!.get('Activated')!()
+    expect(presses).toEqual(['arena:a:buy', 'arena:a:buy'])
+  } finally {
+    FakePanel.built = null
+  }
+})
+
+test('a binding sets the same text, classes, style and image as a typed node', () => {
+  // The layout's file builds a styled label and an image.
+  FakePanel.built = (panel: FakePanel) => {
+    const price = new FakePanel('Label', 'price')
+    price.text = 'author price'
+    price.classes.push('author')
+    price.style.color = '#abcdef'
+    const icon = new FakePanel('Image', 'icon')
+    for (const child of [price, icon]) {
+      child.parent = panel
+      panel.children.push(child)
+    }
+  }
+  try {
+    // Draw the same properties through bindings and through typed nodes.
+    const look = {
+      token: '#shop.price',
+      variables: { gold: '300' },
+      classes: ['sold-out', 'author'],
+      style: { color: 0xff0000ff, fontSize: 30 },
+    }
+    const image = 'file://{images}/hud/gold.png'
+    const root = new FakePanel('Panel', 'ModlockUi')
+    const drawing = new Drawing($, root, () => {}, {
+      url: (_, path) => `file://arena/${path}`,
+      addon: () => 'arena',
+      unloaded: () => {},
+    })
+    const draw = (...bindings: JsonObject[]) =>
+      drawing.draw(
+        screen(
+          { id: '', children: ['a', 'l', 'i'] },
+          { id: 'a', kind: 'KIND_LAYOUT', layout: 'shop.xml', bindings },
+          { id: 'l', kind: 'KIND_LABEL', ...look },
+          { id: 'i', kind: 'KIND_IMAGE', image },
+        ),
+      )
+    draw({ panel: 'price', ...look }, { panel: 'icon', image })
+
+    // The bound panels hold what the typed ones do.
+    const [layout, label, typed] = root.children[0]!.children
+    const [price, icon] = layout!.children
+    expect(price!.text).toBe(label!.text)
+    expect(price!.dialog).toEqual({ gold: '300' })
+    expect(price!.classes).toEqual(['author', 'sold-out'])
+    expect(price!.style.color).toBe(label!.style.color)
+    expect(price!.style.fontSize).toBe(label!.style.fontSize)
+    expect(icon!.image).toBe(typed!.image)
+
+    // Dropping the properties gives back the author's text, class and inline
+    // style, and the image stays.
+    draw({ panel: 'price' }, { panel: 'icon' })
+    expect(price!.text).toBe('author price')
+    expect(price!.classes).toEqual(['author'])
+    expect(price!.style.color).toBe('#abcdef')
+    expect(price!.style.fontSize).toBeNull()
+    expect(icon!.image).toBe(image)
+  } finally {
+    FakePanel.built = null
+  }
 })
 
 test("hands a mod's routes to each of its layouts", () => {
@@ -3211,4 +3966,819 @@ test('the interface layer mounts under the HUD tooltips it can reach', () => {
     'Dashboard',
     'ModlockUi',
   ])
+})
+
+/** menuScreen draws the same native controls across ordinary screen revisions. */
+function menuScreen(mode: string, openRequest = 0, control = '41'): Screen {
+  return screen(
+    { id: '', children: ['surface'] },
+    {
+      id: 'surface',
+      kind: 'KIND_MENU',
+      menu: { mode, openRequest, openLabel: 'Settings' },
+      children: ['close', 'go', 'form', 'output'],
+    },
+    { id: 'close', kind: 'KIND_MENU_CLOSE' },
+    { id: 'go', kind: 'KIND_BUTTON' },
+    { id: 'form', kind: 'KIND_DOCUMENT_INPUT', documentInput: { control } },
+    {
+      id: 'output',
+      kind: 'KIND_DOCUMENT_OUTPUT',
+      documentText: '雪🙂\n<b>Teaching text</b>',
+    },
+  )
+}
+
+test('game actions report each press once, as released or cancelled', () => {
+  // Only the root's list counts, and the command names the enum numbers.
+  const following = gameActionMods(
+    Screen.fromJson({
+      trees: [
+        {
+          mod: 'arena',
+          nodes: [{ id: '', gameActions: ['GAME_ACTION_SCOREBOARD'] }],
+        },
+        {
+          mod: 'brawl',
+          nodes: [{ id: 'x', gameActions: ['GAME_ACTION_SCOREBOARD'] }],
+        },
+      ],
+    }),
+  )
+  expect([...(following.get(GameAction.SCOREBOARD) ?? [])]).toEqual(['arena'])
+  expect(
+    gameActionCommand('arena', GameAction.SCOREBOARD, ActionPhase.CANCELLED),
+  ).toBe('modlockgame arena 1 3')
+
+  // A press reports pressed once and released once, ignoring repeats.
+  const sent: string[] = []
+  let stock: 'escape' | 'other' | null = null
+  const actions = new GameActions(
+    (mod, _, phase) => sent.push(`${mod}:${ActionPhase[phase]}`),
+    { allowed: () => true, stock: () => stock },
+    (_, callback) => scheduled.set(scheduled.size + 1000, callback),
+  )
+  actions.follow(following)
+  actions.change(GameAction.SCOREBOARD, true)
+  actions.change(GameAction.SCOREBOARD, true)
+  actions.change(GameAction.SCOREBOARD, false)
+  expect(sent).toEqual(['arena:PRESSED', 'arena:RELEASED'])
+
+  // A stock overlay cancels a held press, and its release reports nothing.
+  sent.length = 0
+  actions.change(GameAction.SCOREBOARD, true)
+  stock = 'other'
+  runScheduled()
+  actions.change(GameAction.SCOREBOARD, false)
+  expect(sent).toEqual(['arena:PRESSED', 'arena:CANCELLED'])
+
+  // A press made while the overlay holds input reports nothing at all, even
+  // after the overlay closes before the release.
+  sent.length = 0
+  actions.change(GameAction.SCOREBOARD, true)
+  stock = null
+  actions.change(GameAction.SCOREBOARD, false)
+  expect(sent).toEqual([])
+
+  // A mod that stops following mid-press hears nothing more of it.
+  actions.change(GameAction.SCOREBOARD, true)
+  actions.follow(new Map())
+  actions.change(GameAction.SCOREBOARD, false)
+  expect(sent).toEqual(['arena:PRESSED'])
+})
+
+test('extra info reports a press while the game shows its detail view', () => {
+  // The game shows Extra Info only as a class, which the action reads each
+  // tick while a mod follows it.
+  const sent: string[] = []
+  const actions = new GameActions(
+    (mod, action, phase) =>
+      sent.push(`${mod}:${GameAction[action]}:${ActionPhase[phase]}`),
+    { allowed: () => true, stock: () => null },
+  )
+  const ticks: (() => void)[] = []
+  const tick = () => ticks.splice(0).forEach((callback) => callback())
+  let detail = false
+  let reads = 0
+  const extraInfo = new ClassAction(
+    GameAction.EXTRA_INFO,
+    () => {
+      reads++
+      return detail
+    },
+    actions,
+    (_, callback) => ticks.push(callback),
+  )
+  const following = new Map([[GameAction.EXTRA_INFO, new Set(['arena'])]])
+  actions.follow(following)
+  extraInfo.follow(following)
+  detail = true
+  tick()
+  tick()
+  detail = false
+  tick()
+  expect(sent).toEqual([
+    'arena:EXTRA_INFO:PRESSED',
+    'arena:EXTRA_INFO:RELEASED',
+  ])
+
+  // Following again does not start a second reader.
+  extraInfo.follow(following)
+  expect(ticks.length).toBe(1)
+
+  // A press held as the mod stops following reports nothing more, and the
+  // class is no longer read.
+  sent.length = 0
+  detail = true
+  tick()
+  actions.follow(new Map())
+  extraInfo.follow(new Map())
+  tick()
+  const after = reads
+  tick()
+  expect(sent).toEqual(['arena:EXTRA_INFO:PRESSED'])
+  expect(reads).toBe(after)
+  expect(ticks.length).toBe(0)
+})
+
+test('overlay followers hear the current overlay, then each change', () => {
+  // Only the root's flag counts, and the command names the enum number.
+  expect([
+    ...overlayMods(
+      Screen.fromJson({
+        trees: [
+          { mod: 'arena', nodes: [{ id: '', followsOverlay: true }] },
+          { mod: 'brawl', nodes: [{ id: 'x', followsOverlay: true }] },
+        ],
+      }),
+    ),
+  ]).toEqual(['arena'])
+  expect(overlayCommand('arena', Overlay.ESCAPE_MENU)).toBe(
+    'modlockoverlay arena 6',
+  )
+
+  // The reader names the first open overlay, and the menus see its kind.
+  const hud = gameHud()
+  const reader = new OverlayReader(hud.game)
+  expect(reader.read()).toBe(Overlay.NONE)
+  hud.game.AddClass('ShowEscapeMenu')
+  hud.game.AddClass('gItemDraftOpen')
+  expect(reader.read()).toBe(Overlay.ITEM_DRAFT)
+  hud.chat.AddClass(CHAT_OPEN)
+  expect(reader.read()).toBe(Overlay.CHAT)
+  expect(stockOf(Overlay.CHAT)).toBe('other')
+  expect(stockOf(Overlay.ESCAPE_MENU)).toBe('escape')
+  expect(stockOf(Overlay.NONE)).toBeNull()
+
+  // A chat box the game replaced is found again.
+  hud.chat.DeleteAsync(0)
+  expect(reader.read()).toBe(Overlay.ITEM_DRAFT)
+  hud.add(hud.game, 'Chat', CHAT_OPEN)
+  expect(reader.read()).toBe(Overlay.CHAT)
+
+  // A new follower hears the current overlay at once; each change reaches
+  // every follower once, and a repeat reading reports nothing.
+  const sent: string[] = []
+  let overlay = Overlay.NONE
+  const follow = new OverlayFollow(
+    () => overlay,
+    (mod, now) => sent.push(`${mod}:${Overlay[now]}`),
+    (_, callback) => scheduled.set(scheduled.size + 1000, callback),
+  )
+  follow.follow(new Set(['arena']))
+  overlay = Overlay.SHOP
+  runScheduled()
+  runScheduled()
+  follow.follow(new Set(['arena', 'brawl']))
+  overlay = Overlay.NONE
+  runScheduled()
+  expect(sent).toEqual([
+    'arena:NONE',
+    'arena:SHOP',
+    'brawl:SHOP',
+    'arena:NONE',
+    'brawl:NONE',
+  ])
+
+  // With no followers left the reading stops.
+  follow.follow(new Set())
+  overlay = Overlay.POPUP
+  runScheduled()
+  expect(scheduled.size).toBe(0)
+  expect(sent).toHaveLength(5)
+})
+
+test('local menus close and return focus without replaying a press or open request', () => {
+  // Use the actual drawing and its local state, under a controlled stock HUD.
+  const root = new FakePanel('Panel', 'ModlockUi')
+  const cursor: boolean[] = []
+  const presses: string[] = []
+  let stock: 'escape' | 'other' | null = null
+  let allowed = true
+  let resumed = 0
+  const drawing = new Drawing(
+    $,
+    root,
+    (_, node) => presses.push(node),
+    undefined,
+    undefined,
+    {
+      allowed: () => allowed,
+      stock: () => stock,
+      capture: (open) => cursor.push(open),
+      resume: () => {
+        resumed++
+      },
+    },
+  )
+  const state = menuScreen('MENU_MODE_HOLD')
+  drawing.draw(state)
+  const content = root.FindChildTraverse('ModlockMenuContent')!
+  const close = content.children[0]!
+  const go = content.children[1]!
+  expect(content.visible).toBe(false)
+  drawing.scoreboard(true)
+  expect(content.visible).toBe(true)
+  go.events.get('onactivate')!()
+  expect(presses).toEqual(['go'])
+  drawing.scoreboard(false)
+  go.events.get('onactivate')!()
+  expect(presses).toEqual(['go'])
+  expect(content.visible).toBe(false)
+  expect(dispatched.some(([event]) => event === 'DropInputFocus')).toBe(true)
+
+  // A locally dismissed held menu does not reopen until a fresh press.
+  drawing.scoreboard(true)
+  close.events.get('onactivate')!()
+  drawing.scoreboard(true)
+  drawing.draw(state)
+  expect(content.visible).toBe(false)
+  drawing.scoreboard(false)
+  drawing.scoreboard(true)
+  const draft = root.FindChildTraverse('ModlockDocumentDraft')!
+  draft.SetFocus()
+  content.events.get('oncancel')!()
+  expect(content.visible).toBe(false)
+  drawing.scoreboard(false)
+
+  // Stock chat/shop wins over a menu and a held key cannot revive it.
+  drawing.scoreboard(true)
+  stock = 'other'
+  runScheduled()
+  expect(content.visible).toBe(false)
+  stock = null
+  drawing.scoreboard(true)
+  expect(content.visible).toBe(false)
+  drawing.scoreboard(false)
+  drawing.draw(menuScreen('MENU_MODE_TOGGLE', 1))
+  expect(content.visible).toBe(true)
+  drawing.scoreboard(true)
+  drawing.scoreboard(false)
+  drawing.draw(menuScreen('MENU_MODE_TOGGLE', 1))
+  expect(content.visible).toBe(false)
+  drawing.draw(menuScreen('MENU_MODE_TOGGLE', 2))
+  stock = 'escape'
+  runScheduled()
+  expect(content.visible).toBe(false)
+  expect(resumed).toBe(1)
+  stock = null
+  drawing.draw(menuScreen('MENU_MODE_TOGGLE', 3))
+  allowed = false
+  runScheduled()
+  expect(content.visible).toBe(false)
+  allowed = true
+  const replacement = menuScreen('MENU_MODE_TOGGLE', 3)
+  replacement.trees![0]!.generation = 2n
+  drawing.draw(replacement)
+  expect(root.FindChildTraverse('ModlockMenuContent')!.visible).toBe(false)
+  expect(cursor[cursor.length - 1]).toBe(false)
+})
+
+test('document form sends only a whole explicit submit, declares an oversized draft, and abandons closed or replaced drafts', () => {
+  const root = new FakePanel('Panel', 'ModlockUi')
+  const drawing = new Drawing($, root, () => {})
+  drawing.draw(menuScreen('MENU_MODE_TOGGLE', 1))
+  const content = root.FindChildTraverse('ModlockMenuContent')!
+  const form = root.FindChildTraverse('ModlockDocumentDraft')!
+  const submit = root.FindChildTraverse('ModlockDocumentSubmit')!
+  const output = content.children[3]!
+  expect(output.text).toBe('雪🙂\n<b>Teaching text</b>')
+  expect(output.properties).toMatchObject({
+    allowtextselection: 'true',
+    html: 'false',
+  })
+  form.text = '雪🙂\n'.repeat(6500)
+  form.events.get('ontextentrychange')?.()
+  form.events.get('oninputsubmit')?.()
+  runScheduled()
+  expect(dispatched).toEqual([])
+  submit.events.get('onactivate')!()
+  submit.events.get('onactivate')!()
+  for (let i = 0; i < 100; i++) runScheduled()
+  const lines = dispatched.map((dispatch) => dispatch[1]!)
+  expect(lines[0]).toEndWith(':b:52000')
+  expect(lines[lines.length - 1]).toEndWith(':e')
+  const bytes = Buffer.concat(
+    lines
+      .slice(1, -1)
+      .map((line) =>
+        Buffer.from(line.slice(line.lastIndexOf(':') + 1), 'base64url'),
+      ),
+  )
+  expect(bytes.toString()).toBe(form.text)
+
+  dispatched.length = 0
+  form.text = '雪'.repeat(88000)
+  submit.events.get('onactivate')!()
+  runScheduled()
+  expect(dispatched).toHaveLength(1)
+  const declared = Number(dispatched[0]![1]!.split(':b:')[1])
+  expect(declared).toBeGreaterThan(262144)
+  dispatched.length = 0
+  form.text = 'Retry with a whole document.'
+  submit.events.get('onactivate')!()
+  drawing.scoreboard(true)
+  runScheduled()
+  expect(
+    dispatched
+      .filter(([event]) => event === 'CitadelConCommand')
+      .map((dispatch) => dispatch[1]!.slice(dispatch[1]!.lastIndexOf(':') + 1)),
+  ).toEqual(['28', 'x'])
+  drawing.scoreboard(false)
+  drawing.scoreboard(true)
+  dispatched.length = 0
+  submit.events.get('onactivate')!()
+  drawing.draw(menuScreen('MENU_MODE_TOGGLE', 1, '42'))
+  runScheduled()
+  expect(
+    dispatched
+      .filter(([event]) => event === 'CitadelConCommand')
+      .map((dispatch) => dispatch[1]!.slice(dispatch[1]!.lastIndexOf(':') + 1)),
+  ).toEqual(['28', 'x'])
+  expect(form.text).toBe('')
+})
+
+/** queueScreen draws arena's warning and alert menus and duel's one menu. */
+function queueScreen(
+  warn: number,
+  alert: number,
+  duel = 0,
+  alertShown = true,
+): Screen {
+  const menu = (
+    id: string,
+    openRequest: number,
+    priority: number,
+  ): JsonObject[] => [
+    {
+      id,
+      kind: 'KIND_MENU',
+      menu: { openRequest, priority },
+      children: [`${id}-name`],
+    },
+    { id: `${id}-name`, kind: 'KIND_LABEL', text: id },
+  ]
+  return Screen.fromJson({
+    trees: [
+      {
+        mod: 'arena',
+        nodes: [
+          { id: '', children: alertShown ? ['warn', 'alert'] : ['warn'] },
+          ...menu('warn', warn, 1),
+          ...(alertShown ? menu('alert', alert, 2) : []),
+        ],
+      },
+      {
+        mod: 'duel',
+        nodes: [{ id: '', children: ['other'] }, ...menu('other', duel, 0)],
+      },
+    ],
+  })
+}
+
+/** menuContents finds the contents of the menu whose label reads name. */
+function menuContents(root: FakePanel, name: string): FakePanel | undefined {
+  for (const child of root.children) {
+    if (child.id === 'ModlockMenuContent' && child.children[0]?.text === name)
+      return child
+    const found = menuContents(child, name)
+    if (found) return found
+  }
+}
+
+/** shownMenus names the menus whose contents are visible. */
+function shownMenus(root: FakePanel): string[] {
+  return ['warn', 'alert', 'other'].filter(
+    (name) => menuContents(root, name)?.visible,
+  )
+}
+
+test('a blocked open request waits, by priority within its mod, until nothing blocks it', () => {
+  const root = new FakePanel('Panel', 'ModlockUi')
+  let stock: 'escape' | 'other' | null = 'other'
+  const drawing = new Drawing($, root, () => {}, undefined, undefined, {
+    allowed: () => true,
+    stock: () => stock,
+    capture: () => {},
+    resume: () => {},
+  })
+
+  // The shop declines the warning; it opens once the shop closes.
+  drawing.draw(queueScreen(1, 0))
+  expect(shownMenus(root)).toEqual([])
+  runScheduled()
+  expect(shownMenus(root)).toEqual([])
+  stock = null
+  runScheduled()
+  expect(shownMenus(root)).toEqual(['warn'])
+
+  // The alert outranks the warning; a newer warning waits behind it and
+  // opens when the player dismisses the alert.
+  drawing.draw(queueScreen(1, 1))
+  expect(shownMenus(root)).toEqual(['alert'])
+  drawing.draw(queueScreen(2, 1))
+  expect(shownMenus(root)).toEqual(['alert'])
+  menuContents(root, 'alert')!.events.get('oncancel')!()
+  expect(shownMenus(root)).toEqual(['warn'])
+
+  // A request whose menu the mod withdraws before the shop closes is gone.
+  stock = 'other'
+  runScheduled()
+  drawing.draw(queueScreen(2, 2))
+  drawing.draw(queueScreen(2, 2, 0, false))
+  stock = null
+  runScheduled()
+  expect(shownMenus(root)).toEqual([])
+
+  // Another mod's request never takes an open menu; it waits for dismissal.
+  drawing.draw(queueScreen(3, 2))
+  drawing.draw(queueScreen(3, 2, 1))
+  expect(shownMenus(root)).toEqual(['warn'])
+  menuContents(root, 'warn')!.events.get('oncancel')!()
+  expect(shownMenus(root)).toEqual(['other'])
+})
+
+test('draws a root in the HUD frame and reads where each measured node sits', () => {
+  // A root in the HUD frame hangs from one pass-through panel that takes the
+  // game's own clamp class.
+  const root = new FakePanel('Panel', 'ModlockUi')
+  root.actuallayoutheight = 1080
+  const drawing = new Drawing($, root, () => {})
+  expect(drawing.placement().size).toBe(0)
+  drawing.draw(
+    screen(
+      { id: '', children: ['a'], frame: 'FRAME_HUD', followsPlacement: true },
+      { id: 'a', kind: 'KIND_PANEL', measure: 'preview' },
+    ),
+  )
+  const hud = root.FindChild('ModlockHud')!
+  expect(hud.classes).toContain('clamp_width')
+  expect(hud.hittest).toBe(false)
+  expect(hud.children).toHaveLength(1)
+
+  // Boxes are in layout units from the screen's top left: each position and
+  // size is window pixels, less the screen's origin, over the UI scale of 2.
+  hud.actuallayoutheight = 1080
+  const node = hud.children[0]!.children[0]!
+  node.actuallayoutheight = 50
+  node.GetPositionWithinWindow = () => ({ x: 140, y: 20 })
+  const measured = drawing.placement().get('arena')!
+  expect(measured.screen).toEqual([100, 1080])
+  expect(measured.hud).toEqual([0, 0, 100, 1080])
+  expect([...measured.boxes]).toEqual([['preview', [20, 20, 100, 50]]])
+
+  // Moving the root back to the screen draws it anew under the screen.
+  drawing.draw(screen({ id: '', children: [] }))
+  expect(hud.children).toHaveLength(0)
+  expect(root.children.filter((each) => each !== hud)).toHaveLength(1)
+  expect(drawing.placement().size).toBe(0)
+})
+
+test('reports a placement whole, then each change, in lines that fit', () => {
+  // A change too large for one line goes in several, each with the head.
+  const head = 'modlockplacement arena 2520 1080 300 0 1920 1080'
+  const many = Array.from(
+    { length: 40 },
+    (_, i): [string, [number, number, number, number]] => [
+      `node${i}`,
+      [i, i, 10, 10],
+    ],
+  )
+  const lines = placementCommands(
+    'arena',
+    { screen: [2520, 1080], hud: [300, 0, 1920, 1080], boxes: new Map() },
+    many,
+  )
+  expect(lines.length).toBeGreaterThan(1)
+  for (const line of lines) {
+    expect(line.startsWith(head + ' ')).toBe(true)
+    expect(line.length).toBeLessThanOrEqual(maxPlacementLine)
+  }
+  expect(lines.join('').split(' node').length - 1).toBe(40)
+
+  // A new follower hears everything; then only a changed box, or the head
+  // alone when only the HUD moved, and nothing when nothing moved.
+  const sent: string[] = []
+  let hud: [number, number, number, number] = [300, 0, 1920, 1080]
+  let bar: [number, number, number, number] = [10, 20, 30, 40]
+  const read = () =>
+    new Map([
+      [
+        'arena',
+        {
+          screen: [2520, 1080] as const,
+          hud,
+          boxes: new Map([
+            ['preview', [1, 2, 3, 4] as const],
+            ['bar', bar],
+          ]),
+        },
+      ],
+    ])
+  const follow = new PlacementFollow(
+    read,
+    (line) => sent.push(line),
+    (_, callback) => scheduled.set(scheduled.size + 1000, callback),
+  )
+  follow.follow(new Map([['arena', 1n]]))
+  runScheduled()
+  bar = [11, 20, 30, 40]
+  runScheduled()
+  hud = [0, 0, 2520, 1080]
+  runScheduled()
+  expect(sent).toEqual([
+    `${head} preview 1 2 3 4 bar 10 20 30 40`,
+    `${head} bar 11 20 30 40`,
+    'modlockplacement arena 2520 1080 0 0 2520 1080',
+  ])
+
+  // A cleared tree, which the host forgets, hears everything again; once no
+  // mod follows, the reading stops.
+  sent.length = 0
+  follow.follow(new Map([['arena', 2n]]))
+  expect(sent).toEqual([
+    'modlockplacement arena 2520 1080 0 0 2520 1080 preview 1 2 3 4 bar 11 20 30 40',
+  ])
+  follow.follow(new Map())
+  runScheduled()
+  expect(scheduled.size).toBe(0)
+})
+
+test('a form focuses its marked control on open and Enter presses its submit button', () => {
+  const root = new FakePanel('Panel', 'ModlockUi')
+  const sent: string[] = []
+  const drawing = new Drawing(
+    $,
+    root,
+    (mod, node) => sent.push(pressCommand(mod, node)),
+    undefined,
+    (mod, node, value) => sent.push(inputCommand(mod, node, value)),
+  )
+  const form = (openRequest: number) =>
+    screen(
+      { id: '', children: ['outside', 'surface'] },
+      { id: 'outside', kind: 'KIND_BUTTON', submits: true },
+      {
+        id: 'surface',
+        kind: 'KIND_MENU',
+        menu: { openRequest },
+        children: ['name', 'cancel', 'save'],
+      },
+      {
+        id: 'name',
+        kind: 'KIND_INPUT',
+        focusOrder: 1,
+        initialFocus: true,
+        textEntry: {},
+      },
+      { id: 'cancel', kind: 'KIND_BUTTON', focusOrder: 3 },
+      { id: 'save', kind: 'KIND_BUTTON', focusOrder: 2, submits: true },
+    )
+  drawing.draw(form(1))
+  const content = root.FindChildTraverse('ModlockMenuContent')!
+  const [name, cancel, save] = content.children
+
+  // The navigation order is made into each panel, and the entry has the
+  // keyboard as the menu opens.
+  expect(name!.properties).toMatchObject({
+    tabindex: '1',
+    acceptsfocus: 'true',
+  })
+  expect(save!.properties).toMatchObject({ tabindex: '2' })
+  expect(cancel!.properties).toMatchObject({ tabindex: '3' })
+  expect(name!.focused).toBe(true)
+  expect(content.focused).toBe(false)
+
+  // Enter sends the typed name, then presses the menu's own submit button,
+  // never the one outside the menu.
+  name!.text = 'Anaïs'
+  name!.events.get('ontextentrychange')!()
+  name!.events.get('oninputsubmit')!()
+  expect(sent).toEqual([
+    `modlockinput arena name ${Buffer.from('Anaïs').toString('base64url')}`,
+    'modlockpress arena save',
+  ])
+})
+
+/**
+ * listScreen draws a list of total rows, holding the rows from first, keyed
+ * by keys or else by place, with extra list fields.
+ */
+function listScreen(
+  total: number,
+  first: number,
+  count: number,
+  extra: JsonObject = {},
+  keys?: string[],
+): Screen {
+  const rows = Array.from(
+    { length: Math.min(count, total - first) },
+    (_, i) => ({
+      key: keys?.[i] ?? `k${first + i}`,
+      fields: {
+        name: `row ${first + i}`,
+        icon: `file://{images}/i${first + i}.png`,
+      },
+    }),
+  )
+  return screen(
+    { id: '', children: ['scores'] },
+    {
+      id: 'scores',
+      kind: 'KIND_LIST',
+      style: { height: { pixels: 200 } },
+      list: {
+        rowHeight: 20,
+        first,
+        total,
+        rows,
+        row: [
+          { id: '', children: ['name', 'icon'], style: { flow: 'FLOW_RIGHT' } },
+          { id: 'name', kind: 'KIND_LABEL', text: '{name}!' },
+          { id: 'icon', kind: 'KIND_IMAGE', image: '{icon}' },
+        ],
+        ...extra,
+      },
+    },
+  )
+}
+
+/** descendants returns every panel under panel. */
+function descendants(panel: FakePanel): FakePanel[] {
+  return panel.children.flatMap((child) => [child, ...descendants(child)])
+}
+
+test('draws only the rows a list shows, however long the list', () => {
+  const drawnFor = (total: number) => {
+    // Draw the list with the window the host starts it with.
+    const root = new FakePanel('Panel', 'ModlockUi')
+    const windows: string[] = []
+    const drawing = new Drawing(
+      $,
+      root,
+      () => {},
+      undefined,
+      undefined,
+      undefined,
+      (mod, node, first, count) =>
+        windows.push(`${mod} ${node} ${first} ${count}`),
+    )
+    drawing.draw(listScreen(total, 0, 50))
+    const list = root.children[0]!.children[0]!
+    const panels = descendants(root).length
+    const texts = descendants(root)
+      .filter((each) => each.paneltype === 'Label')
+      .map((each) => each.text)
+    const image = descendants(list).find((each) => each.paneltype === 'Image')
+    const icon = image?.image || image?.properties?.src
+
+    // Scroll near the end of the rows held, which asks for the next ones.
+    for (let i = 0; i < 15; i++) handlers.get(list)!.get('ScrollDown')!()
+    const blank = descendants(root).filter((each) => each.paneltype === 'Label')
+    drawing.draw(listScreen(total, 32, 30))
+    const scrolled = descendants(root)
+      .filter((each) => each.paneltype === 'Label')
+      .map((each) => each.text)
+      .sort()
+    return {
+      panels,
+      texts,
+      icon,
+      blank: blank.length,
+      windows,
+      scrolled,
+      after: descendants(root).length,
+      overflow: list.style.overflow,
+    }
+  }
+
+  // A list of 10,000 rows builds the same panels as one of 100.
+  const small = drawnFor(100)
+  const large = drawnFor(10000)
+  expect(large).toEqual(small)
+  expect(small.texts).toEqual(Array.from({ length: 10 }, (_, i) => `row ${i}!`))
+  expect(small.icon).toBe('file://{images}/i0.png')
+  expect(small.overflow).toBe('clip clip')
+  expect(small.windows).toEqual(['arena scores 26 30', 'arena scores 32 30'])
+  expect(small.scrolled).toEqual(
+    Array.from({ length: 10 }, (_, i) => `row ${45 + i}!`).sort(),
+  )
+  expect(small.after).toBe(small.panels)
+})
+
+test('measures a list in layout units at any UI scale', () => {
+  // At 1024x768 the UI scale is 0.711, so a list 200 units tall lays out 142
+  // window pixels tall and still shows all ten of its rows of 20.
+  const root = new FakePanel('Panel', 'ModlockUi')
+  const drawing = new Drawing($, root, () => {})
+  drawing.draw(listScreen(100, 0, 50))
+  const list = root.children[0]!.children[0]!
+  Object.assign(list, { actuallayoutheight: 142.2, actualuiscale_y: 0.711 })
+  drawing.draw(listScreen(100, 0, 50))
+  runScheduled()
+  const texts = descendants(list)
+    .filter((each) => each.paneltype === 'Label')
+    .map((each) => each.text)
+  expect(texts).toEqual(Array.from({ length: 10 }, (_, i) => `row ${i}!`))
+})
+
+test("keeps a list's focus on its row as rows come and go", () => {
+  // Draw a list of 100 rows that paints its focused and selected rows.
+  const root = new FakePanel('Panel', 'ModlockUi')
+  const windows: string[] = []
+  const chosen: string[] = []
+  const drawing = new Drawing(
+    $,
+    root,
+    () => {},
+    undefined,
+    (_mod, _node, value) => {
+      if (value.case === 'row') chosen.push(value.value)
+    },
+    undefined,
+    (_mod, _node, first, count, focus) =>
+      windows.push(`${first} ${count} ${focus}`),
+  )
+  const looks = {
+    focusStyle: { color: 0xff0000ff },
+    selectedStyle: { bold: true },
+  }
+  const keys = (...each: string[]) => [
+    ...each,
+    ...Array.from({ length: 50 }, (_, i) => `k${i}`),
+  ]
+  drawing.draw(listScreen(100, 0, 50, looks))
+  const list = root.children[0]!.children[0]!
+  const slot = (place: number) =>
+    descendants(list).find(
+      (each) => each.paneltype === 'Label' && each.text === `row ${place}!`,
+    )?.parent
+  const sent = () => windows[windows.length - 1]!.split(' ')[2]
+
+  // The first step focuses the first row shown, and each step after moves
+  // it; the host hears each new focus with the window it holds.
+  list.events.get('onmovedown')!()
+  list.events.get('onmovedown')!()
+  list.events.get('onmovedown')!()
+  expect(windows[windows.length - 1]).toBe('0 50 k2')
+  expect(slot(2)!.style.color).toBeTruthy()
+  expect(slot(1)!.style.color).toBeFalsy()
+
+  // A row ranked above the focus keeps the focus on its row, one place down,
+  // so the next step focuses the row after it.
+  drawing.draw(
+    listScreen(101, 0, 50, { ...looks, focus: 'k2', focusAt: 3 }, keys('new')),
+  )
+  list.events.get('onmovedown')!()
+  expect(sent()).toBe('k3')
+
+  // When the focused row leaves, the focus takes the row now at its place;
+  // an echo of an earlier focus moves nothing.
+  const gone = keys('new').filter((key) => key !== 'k3')
+  drawing.draw(listScreen(100, 0, 50, { ...looks, focus: 'k3' }, gone))
+  expect(sent()).toBe('k4')
+  drawing.draw(listScreen(100, 0, 50, { ...looks, focus: 'k3' }, gone))
+  expect(sent()).toBe('k4')
+
+  // Enter chooses the focused row, and a press chooses the pressed row and
+  // focuses it; the mod draws the chosen row back as selected.
+  list.events.get('onactivate')!()
+  slot(0)!.events.get('onactivate')!()
+  expect(chosen).toEqual(['k4', 'new'])
+  expect(sent()).toBe('new')
+  drawing.draw(
+    listScreen(
+      100,
+      0,
+      50,
+      { ...looks, selected: 'new', focus: 'new', focusAt: 0 },
+      gone,
+    ),
+  )
+  expect(slot(0)!.style.fontWeight).toBeTruthy()
+  expect(slot(1)!.style.fontWeight).toBeFalsy()
+
+  // A list emptied clears the focus.
+  drawing.draw(listScreen(0, 0, 0, { ...looks, focus: 'new' }))
+  expect(windows[windows.length - 1]).toBe('0 1 ')
 })

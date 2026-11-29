@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 
 import {
+  ActionPhase,
   Easing,
   Face,
   Flow,
@@ -9,6 +10,7 @@ import {
   HudPart,
   Kind,
   Scaling,
+  TimelineClock,
   UiInputEvent,
   UiRequest,
   Weight,
@@ -32,6 +34,8 @@ import {
   show,
   showChatLines,
   uiSound,
+  playTimeline,
+  cancelTimeline,
   useDenseUiRecords,
   type Style,
 } from '../src/index.js'
@@ -236,6 +240,48 @@ test("a layout's press reaches its onAction with the player and payload", () => 
   expect(heard.length).toBe(3)
 })
 
+test("a layout's bindings go out by panel and a bound press runs its own handler", () => {
+  // The bindings go out in their panels' order, each press as a flag.
+  const player = new Player(5)
+  const heard: string[] = []
+  show(
+    player,
+    jsx('layout', {
+      src: 'shop.xml',
+      bindings: {
+        price: { text: '300' },
+        buy: { visible: true, onPress: () => heard.push('buy') },
+        title: {
+          token: '#shop.title',
+          variables: { gold: 3 },
+          class: 'big gold',
+          src: 'file://{images}/hud/gold.png',
+        },
+      },
+      onAction: (_: unknown, action: string) => heard.push(`script ${action}`),
+    }),
+  )
+  const node = sent.at(-1)!.change!.set!.find((each) => each.layout)!
+  expect(node.bindings).toEqual([
+    { panel: 'buy', visible: true, press: true },
+    { panel: 'price', text: '300' },
+    {
+      panel: 'title',
+      token: '#shop.title',
+      variables: { gold: '3' },
+      classes: ['big', 'gold'],
+      image: 'file://{images}/hud/gold.png',
+    },
+  ])
+
+  // A bound panel's press runs its handler. The host refuses any other action
+  // from a layout with bindings, and one that reached the mod would go to
+  // onAction.
+  press(player, node.id!, 'buy', '')
+  press(player, node.id!, 'price', '')
+  expect(heard).toEqual(['buy', 'script price'])
+})
+
 test("the ability display names each row's player as Tab shows them", () => {
   // Each row carries its player's slot, name and hero, with its abilities'
   // ids, pictures and upgrades; the viewer's row is its own.
@@ -351,6 +397,34 @@ test('a sound rides the root as a numbered cue, the last few kept', () => {
   )
   show(new Player(11), jsx('panel', {}))
   expect(root().cues ?? []).toEqual([])
+})
+
+test('a timeline rides the root, a new run each play, and leaves on cancel', () => {
+  // A play sends the timeline's steps with its clock and a run number.
+  const player = new Player(12)
+  show(player, jsx('label', { text: 'Fight', measure: 'banner' }))
+  const intro = {
+    clock: 'game',
+    steps: [
+      { at: 0, measure: 'banner', class: 'Shown Big', style: { opacity: 0.5 } },
+      { at: 1.5, sound: 'UI.ItemDraft.Start', seconds: 0.5 },
+    ],
+  } as const
+  playTimeline(player, 'intro', intro)
+  const root = () =>
+    sent.at(-1)!.change!.set!.find((node) => (node.id ?? '') === '')!
+  const [first] = root().timelines!
+  expect(first!.id).toBe('intro')
+  expect(first!.clock).toBe(TimelineClock.GAME)
+  expect(first!.steps![0]!.classes).toEqual(['Shown', 'Big'])
+  expect(first!.steps![0]!.style!.opacity).toBe(0.5)
+  expect(first!.steps![1]!.sound).toBe('UI.ItemDraft.Start')
+
+  // Playing it again is a new run; cancelling it drops it from the root.
+  playTimeline(player, 'intro', intro)
+  expect(root().timelines![0]!.run).toBeGreaterThan(first!.run!)
+  cancelTimeline(player, 'intro')
+  expect(root().timelines ?? []).toEqual([])
 })
 
 test("a style names the game's faces, edges, paint and motion on the wire", () => {
@@ -602,6 +676,65 @@ test('inputs carry their values and hand changes to the mod', () => {
     .change!.set!.find((node) => node.kind === Kind.INPUT)!
   change(player, disabled.id!, { delta: 1, fraction: 0.5 })
   expect(wheels).toEqual([-0.25, 0])
+
+  // A range carries its named handles, and a hold reaches the mod by name,
+  // its moves reach onMove alone, and every value reaches onChange on the
+  // release.
+  const holds: string[] = []
+  const ranges: number[][] = []
+  const moves: number[][] = []
+  show(
+    player,
+    jsx('range', {
+      handles: [
+        { name: 'min', value: 0.1 },
+        { name: 'max', value: 0.9 },
+      ],
+      step: 0.1,
+      onHold: (_: unknown, handle: string, phase: string) =>
+        holds.push(`${handle}:${phase}`),
+      onChange: (_: unknown, values: number[]) => ranges.push(values),
+      onMove: (_: unknown, values: number[]) => moves.push(values),
+    }),
+  )
+  const range = sent
+    .at(-1)!
+    .change!.set!.find((node) => node.kind === Kind.INPUT)!
+  expect(range.input).toMatchObject({
+    case: 'range',
+    value: {
+      handles: [
+        { name: 'min', value: Math.fround(0.1) },
+        { name: 'max', value: Math.fround(0.9) },
+      ],
+      step: Math.fround(0.1),
+    },
+  })
+  for (const value of [
+    { phase: ActionPhase.PRESSED, handle: 'max', values: [] },
+    { phase: ActionPhase.MOVED, handle: 'max', values: [0.1, 0.7] },
+    { phase: ActionPhase.RELEASED, handle: 'max', values: [0.1, 0.5] },
+  ]) {
+    deliver(
+      Call.toBinary({
+        method: 'UiInput',
+        request: UiInputEvent.toBinary({
+          player: player.slot,
+          node: range.id!,
+          value: { case: 'range', value },
+        }),
+      }),
+    )
+  }
+  deliver(
+    Call.toBinary({
+      method: 'Frame',
+      request: FrameEvent.toBinary({ timeSeconds: 2 }),
+    }),
+  )
+  expect(holds).toEqual(['max:pressed', 'max:released'])
+  expect(moves).toEqual([[Math.fround(0.1), Math.fround(0.7)]])
+  expect(ranges).toEqual([[Math.fround(0.1), 0.5]])
 })
 
 test('chat lines and the parts hidden for all reach each player, and a leave clears its slot', () => {

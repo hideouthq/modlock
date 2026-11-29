@@ -51,8 +51,13 @@ import { connection, keepPlayers } from './players.js'
 import { settleRestore } from './restore.js'
 import { endServiceCall } from './service-later.js'
 import { advance, after } from './timer.js'
+import { beginFrame, endFrame } from './budget.js'
 import { chatShown } from './chat.js'
 import {
+  acted,
+  overlaid,
+  placed,
+  windowed,
   away,
   change,
   heard,
@@ -60,6 +65,7 @@ import {
   left,
   press,
   returned,
+  submitted,
   tick,
 } from './ui.js'
 export * as vector from './vector.js'
@@ -67,6 +73,9 @@ export * as vector from './vector.js'
 export { Buttons, Layers } from './bits.js'
 export { callServiceLater, type ServiceDone } from './service-later.js'
 export { after, every, sequence, type Timer } from './timer.js'
+export { late } from './budget.js'
+export { task, type Task } from './tasks.js'
+export { worker, type Worker } from './workers.js'
 export {
   type CameraMove,
   type CameraPlayOptions,
@@ -179,6 +188,14 @@ export {
   freeCursor,
   abilityBarPresses,
   type AbilityBarHandler,
+  followAction,
+  type ActionHandler,
+  followOverlay,
+  type OverlayHandler,
+  followPlacement,
+  type Placement,
+  type PlacementHandler,
+  inHudFrame,
   abilityDisplay,
   type AbilityRow,
   type ShownAbility,
@@ -192,6 +209,9 @@ export {
   type Length,
   type Overflow,
   type PanelProps,
+  type MenuProps,
+  type DocumentInputProps,
+  type DocumentOutputProps,
   route,
   type Scaling,
   type Shadow,
@@ -203,6 +223,10 @@ export {
   type UiElement,
   uiSound,
   useDenseUiRecords,
+  playTimeline,
+  cancelTimeline,
+  type Timeline,
+  type TimelineStep,
 } from './ui.js'
 
 /** LogPart is a value log writes as text. */
@@ -411,11 +435,12 @@ declare module './host.gen.js' {
      *
      *     onPlayerJoin(({ connection }) => connection.player.seat({ hero: 'haze', team: 2 }))
      *
-     * The hero appears on a later frame, and onSpawn hears of it. The library
-     * asks the game again until the player has the seat, and once more after
-     * the player changes hero, so a call before the game is ready is not
-     * lost. Seating the player again replaces the seat, and it ends when they
-     * leave. It returns false when nobody holds the player's slot.
+     * The hero spawns on a later frame and triggers onSpawn. The library
+     * retries the assignment until the player is seated, and reapplies it if
+     * the player changes hero, so a call made before the game is ready is not
+     * lost. Calling seat again replaces the previous assignment, and the
+     * assignment clears when the player leaves. Returns false if the player
+     * slot is empty.
      */
     seat(seating?: Seating): boolean
   }
@@ -744,15 +769,19 @@ const handlers: ModHandlers = {
   },
 
   frame(event) {
-    // Advance the library's own clocks before the mod's handlers run.
+    // Start the frame's budget, then advance the library's own clocks before
+    // the mod's handlers run.
+    beginFrame(event.budgetMicroseconds)
     tick(event.timeSeconds)
     advance(event.timeSeconds)
 
-    // Count the frame, then tell the mod.
+    // Count the frame and tell the mod, then resume its tasks with what is
+    // left of the budget.
     frameCount++
     for (const handler of frames) {
       handler(event)
     }
+    endFrame()
   },
 
   command(event) {
@@ -815,6 +844,31 @@ const handlers: ModHandlers = {
   uiInput(event) {
     // A change runs with the next frame, as a press does.
     after(0, () => change(event.player, event.node, event.value))
+  },
+
+  uiDocument(event) {
+    // A submission's end runs with the next frame, as a change does.
+    after(0, () => submitted(event))
+  },
+
+  uiAction(event) {
+    // A game action runs with the next frame, as a press does.
+    after(0, () => acted(event))
+  },
+
+  uiOverlay(event) {
+    // An overlay change runs with the next frame, as a press does.
+    after(0, () => overlaid(event))
+  },
+
+  uiPlacement(event) {
+    // A placement runs with the next frame, as a press does.
+    after(0, () => placed(event))
+  },
+
+  uiWindow(event) {
+    // A list's window draws with the next frame, as a press does.
+    after(0, () => windowed(event))
   },
 
   serve(event) {

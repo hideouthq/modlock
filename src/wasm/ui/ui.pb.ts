@@ -11,6 +11,33 @@ import type {
 } from '@aptre/protobuf-es-lite/binary-encoding'
 
 /**
+ * Frame is the box a mod's root fills.
+ *
+ * @generated from enum modlock.wasm.ui.Frame
+ */
+export enum Frame {
+  /**
+   * FRAME_SCREEN is the whole screen.
+   */
+  SCREEN = 0,
+
+  /**
+   * FRAME_HUD is the box the game lays its own HUD out in: the whole screen,
+   * or its middle 16:9 when the player keeps a wide screen's HUD there. A root
+   * aligned to its edges sits beside the stock HUD's corners.
+   */
+  HUD = 1,
+}
+
+export const Frame_Enum = /* @__PURE__ */ createEnumType(
+  'modlock.wasm.ui.Frame',
+  [
+    [0, 'FRAME_SCREEN'],
+    [1, 'FRAME_HUD'],
+  ],
+)
+
+/**
  * ClockFormat writes a clock's time.
  *
  * @generated from enum modlock.wasm.ui.ClockFormat
@@ -39,6 +66,32 @@ export const ClockFormat_Enum = /* @__PURE__ */ createEnumType(
     [0, 'CLOCK_FORMAT_MINUTES'],
     [1, 'CLOCK_FORMAT_SECONDS'],
     [2, 'CLOCK_FORMAT_TENTHS'],
+  ],
+)
+
+/**
+ * TimelineClock is the clock a timeline runs on.
+ *
+ * @generated from enum modlock.wasm.ui.TimelineClock
+ */
+export enum TimelineClock {
+  /**
+   * TIMELINE_CLOCK_WALL runs on the player's own time, through the game's
+   * pauses.
+   */
+  WALL = 0,
+
+  /**
+   * TIMELINE_CLOCK_GAME holds while the game is paused, and runs on after.
+   */
+  GAME = 1,
+}
+
+export const TimelineClock_Enum = /* @__PURE__ */ createEnumType(
+  'modlock.wasm.ui.TimelineClock',
+  [
+    [0, 'TIMELINE_CLOCK_WALL'],
+    [1, 'TIMELINE_CLOCK_GAME'],
   ],
 )
 
@@ -150,6 +203,143 @@ export const HeroLook_Enum = /* @__PURE__ */ createEnumType(
 )
 
 /**
+ * GameAction is one of the game's own bound actions a mod may follow.
+ *
+ * @generated from enum modlock.wasm.ui.GameAction
+ */
+export enum GameAction {
+  /**
+   * GAME_ACTION_UNKNOWN names no action.
+   */
+  UNKNOWN = 0,
+
+  /**
+   * GAME_ACTION_SCOREBOARD holds the game's Tab screen while it is held.
+   */
+  SCOREBOARD = 1,
+
+  /**
+   * GAME_ACTION_EXTRA_INFO shows the HUD's detail view while it is held. The
+   * game reports it only as the gDetailView class on its HUD panels.
+   */
+  EXTRA_INFO = 2,
+}
+
+export const GameAction_Enum = /* @__PURE__ */ createEnumType(
+  'modlock.wasm.ui.GameAction',
+  [
+    [0, 'GAME_ACTION_UNKNOWN'],
+    [1, 'GAME_ACTION_SCOREBOARD'],
+    [2, 'GAME_ACTION_EXTRA_INFO'],
+  ],
+)
+
+/**
+ * ActionPhase is where a press stands: of a game action, or of a range's
+ * handle.
+ *
+ * @generated from enum modlock.wasm.ui.ActionPhase
+ */
+export enum ActionPhase {
+  /**
+   * ACTION_PHASE_UNKNOWN names no phase.
+   */
+  UNKNOWN = 0,
+
+  /**
+   * ACTION_PHASE_PRESSED starts a press.
+   */
+  PRESSED = 1,
+
+  /**
+   * ACTION_PHASE_RELEASED ends a press as the player let go.
+   */
+  RELEASED = 2,
+
+  /**
+   * ACTION_PHASE_CANCELLED ends a press before the player let go, as a stock
+   * overlay took the player's input or the screen lost the HUD. The release
+   * that follows sends nothing.
+   */
+  CANCELLED = 3,
+
+  /**
+   * ACTION_PHASE_MOVED reports where a range's handles stand while the
+   * player still holds one, at most ten times a second. A game action never
+   * moves.
+   */
+  MOVED = 4,
+}
+
+export const ActionPhase_Enum = /* @__PURE__ */ createEnumType(
+  'modlock.wasm.ui.ActionPhase',
+  [
+    [0, 'ACTION_PHASE_UNKNOWN'],
+    [1, 'ACTION_PHASE_PRESSED'],
+    [2, 'ACTION_PHASE_RELEASED'],
+    [3, 'ACTION_PHASE_CANCELLED'],
+    [4, 'ACTION_PHASE_MOVED'],
+  ],
+)
+
+/**
+ * Overlay names the stock interface that holds the player's input. When
+ * several are open, the renderer names the first of chat, the shop, the
+ * build editor, the item draft, a popup and the escape menu.
+ *
+ * @generated from enum modlock.wasm.ui.Overlay
+ */
+export enum Overlay {
+  /**
+   * OVERLAY_NONE means the game has the player's input.
+   */
+  NONE = 0,
+
+  /**
+   * OVERLAY_CHAT is the chat box, open for typing.
+   */
+  CHAT = 1,
+
+  /**
+   * OVERLAY_SHOP is the item shop.
+   */
+  SHOP = 2,
+
+  /**
+   * OVERLAY_BUILDS is the build editor.
+   */
+  BUILDS = 3,
+
+  /**
+   * OVERLAY_ITEM_DRAFT is the item draft's choice.
+   */
+  ITEM_DRAFT = 4,
+
+  /**
+   * OVERLAY_POPUP is a stock popup, such as a confirmation.
+   */
+  POPUP = 5,
+
+  /**
+   * OVERLAY_ESCAPE_MENU is the escape menu, which pauses a local game.
+   */
+  ESCAPE_MENU = 6,
+}
+
+export const Overlay_Enum = /* @__PURE__ */ createEnumType(
+  'modlock.wasm.ui.Overlay',
+  [
+    [0, 'OVERLAY_NONE'],
+    [1, 'OVERLAY_CHAT'],
+    [2, 'OVERLAY_SHOP'],
+    [3, 'OVERLAY_BUILDS'],
+    [4, 'OVERLAY_ITEM_DRAFT'],
+    [5, 'OVERLAY_POPUP'],
+    [6, 'OVERLAY_ESCAPE_MENU'],
+  ],
+)
+
+/**
  * HudPart is a part of the game's own HUD a mod may hide from a player.
  *
  * @generated from enum modlock.wasm.ui.HudPart
@@ -253,6 +443,104 @@ export enum HudPart {
    * warnings stay.
    */
   CROSSHAIR = 15,
+
+  /**
+   * HUD_PART_CAST_FAILED is the notice under the crosshair that names an
+   * ability the player could not cast and why, such as a cooldown or too
+   * little stamina.
+   */
+  CAST_FAILED = 16,
+
+  /**
+   * HUD_PART_EVENT_INDICATORS is the icons and numbers the game floats at
+   * each event that affects the player, such as a status applied to them, an
+   * item they used or souls they picked up.
+   */
+  EVENT_INDICATORS = 17,
+
+  /**
+   * HUD_PART_STATUS_INDICATORS is the event indicators that name a crowd
+   * control status applied to the player: stunned, silenced, disarmed, asleep
+   * or immobilized. Damage and healing numbers and items used stay.
+   */
+  STATUS_INDICATORS = 18,
+
+  /**
+   * HUD_PART_KILL_FEED is the feed of kills and other match events at the
+   * upper right.
+   */
+  KILL_FEED = 19,
+
+  /**
+   * HUD_PART_OBJECTIVES is the health of each team's objectives: the bars
+   * under the top bar and the final objective's markers at the screen's
+   * sides.
+   */
+  OBJECTIVES = 20,
+
+  /**
+   * HUD_PART_HINTS is the game's tips beside the crosshair, such as how to
+   * use an ability or buy an item.
+   */
+  HINTS = 21,
+
+  /**
+   * HUD_PART_OFFSCREEN_ATTACKERS is the markers at the edge of the screen
+   * that point to an enemy who hurt the player from out of view. The
+   * damage direction ring around the crosshair stays.
+   */
+  OFFSCREEN_ATTACKERS = 22,
+
+  /**
+   * HUD_PART_DAMAGED_TARGET is the hero badge and health bar the game shows
+   * over the crosshair for the enemy the player last hurt, which names a
+   * target the mod may keep hidden.
+   */
+  DAMAGED_TARGET = 23,
+
+  /**
+   * HUD_PART_DAMAGE_REPORT is the report of the damage the player took and
+   * dealt, which the game shows after a death.
+   */
+  DAMAGE_REPORT = 24,
+
+  /**
+   * HUD_PART_TESTING_TOOLS is the sandbox's test tools panel at the upper
+   * right, with its hint to hold a key to open it.
+   */
+  TESTING_TOOLS = 25,
+
+  /**
+   * HUD_PART_PLAYTEST_NOTICE is the notice the game shows over a playtest
+   * build's HUD.
+   */
+  PLAYTEST_NOTICE = 26,
+
+  /**
+   * HUD_PART_SHOP_PROMPT is the shop's sign and the prompt to open it that
+   * the game shows while the player stands at a shop. The shop itself still
+   * opens.
+   */
+  SHOP_PROMPT = 27,
+
+  /**
+   * HUD_PART_UNIT_MARKERS is the markers with a distance that the game puts
+   * over players and other units, such as a ping's target or a trooper the
+   * player should follow.
+   */
+  UNIT_MARKERS = 28,
+
+  /**
+   * HUD_PART_FLEX_SLOT_NOTICE is the notice that a flex item slot unlocked.
+   * The game's other notices stay.
+   */
+  FLEX_SLOT_NOTICE = 29,
+
+  /**
+   * HUD_PART_ABILITY_REMINDERS is the reminders under the abilities to hold a
+   * key to unlock or upgrade an ability. The abilities stay.
+   */
+  ABILITY_REMINDERS = 30,
 }
 
 export const HudPart_Enum = /* @__PURE__ */ createEnumType(
@@ -274,6 +562,21 @@ export const HudPart_Enum = /* @__PURE__ */ createEnumType(
     [13, 'HUD_PART_MINIMAP_PLAYERS'],
     [14, 'HUD_PART_INVENTORY'],
     [15, 'HUD_PART_CROSSHAIR'],
+    [16, 'HUD_PART_CAST_FAILED'],
+    [17, 'HUD_PART_EVENT_INDICATORS'],
+    [18, 'HUD_PART_STATUS_INDICATORS'],
+    [19, 'HUD_PART_KILL_FEED'],
+    [20, 'HUD_PART_OBJECTIVES'],
+    [21, 'HUD_PART_HINTS'],
+    [22, 'HUD_PART_OFFSCREEN_ATTACKERS'],
+    [23, 'HUD_PART_DAMAGED_TARGET'],
+    [24, 'HUD_PART_DAMAGE_REPORT'],
+    [25, 'HUD_PART_TESTING_TOOLS'],
+    [26, 'HUD_PART_PLAYTEST_NOTICE'],
+    [27, 'HUD_PART_SHOP_PROMPT'],
+    [28, 'HUD_PART_UNIT_MARKERS'],
+    [29, 'HUD_PART_FLEX_SLOT_NOTICE'],
+    [30, 'HUD_PART_ABILITY_REMINDERS'],
   ],
 )
 
@@ -333,6 +636,32 @@ export enum Kind {
    * KIND_AVATAR shows the Steam picture of the player its steam_id names.
    */
   AVATAR = 8,
+
+  /**
+   * KIND_MENU shows children only while its renderer-owned surface is open.
+   */
+  MENU = 9,
+
+  /**
+   * KIND_MENU_CLOSE dismisses the containing menu without a server event.
+   */
+  MENU_CLOSE = 10,
+
+  /**
+   * KIND_DOCUMENT_INPUT edits and explicitly submits a text document.
+   */
+  DOCUMENT_INPUT = 11,
+
+  /**
+   * KIND_DOCUMENT_OUTPUT shows selectable, non-editable plain text.
+   */
+  DOCUMENT_OUTPUT = 12,
+
+  /**
+   * KIND_LIST scrolls the keyed rows of its list, drawing each from the
+   * list's row template. It lists no children.
+   */
+  LIST = 13,
 }
 
 export const Kind_Enum = /* @__PURE__ */ createEnumType(
@@ -347,6 +676,42 @@ export const Kind_Enum = /* @__PURE__ */ createEnumType(
     [6, 'KIND_HERO_IMAGE'],
     [7, 'KIND_INPUT'],
     [8, 'KIND_AVATAR'],
+    [9, 'KIND_MENU'],
+    [10, 'KIND_MENU_CLOSE'],
+    [11, 'KIND_DOCUMENT_INPUT'],
+    [12, 'KIND_DOCUMENT_OUTPUT'],
+    [13, 'KIND_LIST'],
+  ],
+)
+
+/**
+ * MenuMode selects how the game's scoreboard input affects a menu.
+ *
+ * @generated from enum modlock.wasm.ui.MenuMode
+ */
+export enum MenuMode {
+  /**
+   * MENU_MODE_MANUAL only opens on a button press or a new OpenRequest.
+   */
+  MANUAL = 0,
+
+  /**
+   * MENU_MODE_TOGGLE toggles on each fresh scoreboard press.
+   */
+  TOGGLE = 1,
+
+  /**
+   * MENU_MODE_HOLD opens on a fresh press and closes on release.
+   */
+  HOLD = 2,
+}
+
+export const MenuMode_Enum = /* @__PURE__ */ createEnumType(
+  'modlock.wasm.ui.MenuMode',
+  [
+    [0, 'MENU_MODE_MANUAL'],
+    [1, 'MENU_MODE_TOGGLE'],
+    [2, 'MENU_MODE_HOLD'],
   ],
 )
 
@@ -689,6 +1054,48 @@ export const Align_Enum = /* @__PURE__ */ createEnumType(
 )
 
 /**
+ * DocumentFailure says why a document input's submission did not arrive.
+ *
+ * @generated from enum modlock.wasm.ui.DocumentFailure
+ */
+export enum DocumentFailure {
+  UNKNOWN = 0,
+
+  /**
+   * TooLarge is a document longer than 262,144 UTF-8 bytes.
+   */
+  TOO_LARGE = 1,
+
+  /**
+   * Expired is a transfer that did not finish within its deadline: 20
+   * seconds and one more for each 14,400 bytes the document declares.
+   */
+  EXPIRED = 2,
+
+  /**
+   * Cancelled is a transfer the player stopped, as by closing its menu.
+   */
+  CANCELLED = 3,
+
+  /**
+   * Malformed is a transfer whose frames were missing, out of order, or
+   * not text.
+   */
+  MALFORMED = 4,
+}
+
+export const DocumentFailure_Enum = /* @__PURE__ */ createEnumType(
+  'modlock.wasm.ui.DocumentFailure',
+  [
+    [0, 'DOCUMENT_FAILURE_UNKNOWN'],
+    [1, 'DOCUMENT_FAILURE_TOO_LARGE'],
+    [2, 'DOCUMENT_FAILURE_EXPIRED'],
+    [3, 'DOCUMENT_FAILURE_CANCELLED'],
+    [4, 'DOCUMENT_FAILURE_MALFORMED'],
+  ],
+)
+
+/**
  * Node is one panel in a tree. The root's id is empty; it is a full-screen
  * panel that lets clicks through to the game.
  *
@@ -881,6 +1288,11 @@ export interface Node {
    */
   cues?: Cue[]
   /**
+   * Timelines are the root's timed presentations, by id; only the root's
+   * list counts.
+   */
+  timelines?: Timeline[]
+  /**
    * AbilityBarPresses asks for clicks on the game's own ability bar: a click
    * on the icon or the upgrade pips of the ability in slot N, 0 to 3, reaches
    * the mod as a press of the node "ability:N", which no element's id can be.
@@ -925,12 +1337,89 @@ export interface Node {
    */
   speaking?: string
   /**
+   * Menu configures the local lifetime of a menu's children.
+   */
+  menu?: Menu
+  /**
+   * DocumentInput configures a form that sends one whole document on submit.
+   */
+  documentInput?: DocumentInput
+  /**
+   * DocumentText is the plain, selectable text of a document output, at most
+   * 262,144 UTF-8 bytes.
+   */
+  documentText?: string
+  /**
+   * GameActions asks to follow the game's own bound actions: each press,
+   * release and cancellation of one reaches the mod as a UiActionEvent, on
+   * whichever key the player bound it to. The game keeps doing what the
+   * action does. The renderer reports an action only while the screen may
+   * hold the player's HUD and no stock overlay, such as chat, the shop or the
+   * escape menu, has the player's input. Only the root's list counts.
+   */
+  gameActions?: GameAction[]
+  /**
+   * FollowsOverlay asks, on the root only, for a UiOverlay event each time a
+   * different stock overlay takes the player's input or gives it back, and
+   * once with the current overlay when the root starts to follow.
+   */
+  followsOverlay?: boolean
+  /**
+   * FocusOrder places a button or input in the order the game's keyboard
+   * and controller navigation moves through, lowest first; zero leaves the
+   * control to the game's own order. The panel is remade when it changes.
+   */
+  focusOrder?: number
+  /**
+   * InitialFocus gives this button or input the keyboard when the menu that
+   * holds it opens.
+   */
+  initialFocus?: boolean
+  /**
+   * Submits marks the button that Enter in a text entry presses. The entry
+   * and the button share a menu, or both sit outside every menu; the press
+   * follows the entry's edit, as any press does.
+   */
+  submits?: boolean
+  /**
+   * Measure names the node in the placement reports its mod hears while
+   * the root follows placement: letters, digits, '_', '-' and '.', at most 64 bytes.
+   * Names are unique within a tree; of two nodes with one name, the renderer
+   * reports one.
+   */
+  measure?: string
+  /**
+   * Frame is the box the root fills, on the root only: the screen, or the
+   * part of it where the game lays out its own HUD.
+   */
+  frame?: Frame
+  /**
+   * FollowsPlacement asks, on the root only, for a UiPlacement event with the
+   * screen's size, the HUD's frame and the bounds of each measured node: once
+   * when the root starts to follow, then each time one of them changes.
+   */
+  followsPlacement?: boolean
+  /**
+   * Bindings set parts of a layout node's layout, which keeps the fonts, art
+   * and localized strings its author drew: each binding names a panel by its
+   * id within the layout, and the renderer sets only what the binding sets.
+   * Only a layout node holds bindings, at most 64, each naming a different
+   * panel.
+   */
+  bindings?: Binding[]
+  /**
+   * List draws a list node's rows from one row template, building only the
+   * rows near the list's visible box. Only a list node holds one.
+   */
+  list?: List
+  /**
    * Input is the control an input node draws and the value it holds. Each
    * change the player makes reaches the mod as a UiInputEvent, which the host
-   * checks against the control: a slider's range and step, a dropdown's
-   * options, an entry's length. The renderer keeps the player's own edit
-   * until a draw changes the value the node holds, so the mod's value is the
-   * truth and a redraw for another reason does not undo a change in flight.
+   * checks against the control: a slider's or a range's bounds and step, a
+   * dropdown's options, an entry's length. The renderer keeps the player's
+   * own edit until a draw changes the value the node holds, so the mod's
+   * value is the truth and a redraw for another reason does not undo a
+   * change in flight.
    *
    * @generated from oneof modlock.wasm.ui.Node.input
    */
@@ -940,6 +1429,7 @@ export interface Node {
     | { value: Slider; case: 'slider' }
     | { value: Toggle; case: 'toggle' }
     | { value: Dropdown; case: 'dropdown' }
+    | { value: Range; case: 'range' }
 }
 
 export const Node: MessageType<Node> = /* @__PURE__ */ createMessageType<Node>(
@@ -986,6 +1476,21 @@ export const Node: MessageType<Node> = /* @__PURE__ */ createMessageType<Node>(
     [39, 'clock', 11, 0, Clock.codec],
     [40, 'hide_in_chat', 8],
     [41, 'speaking', 9],
+    [42, 'menu', 11, 0, Menu.codec],
+    [43, 'document_input', 11, 0, DocumentInput.codec],
+    [44, 'document_text', 9],
+    [45, 'game_actions', 14, 3, GameAction_Enum],
+    [46, 'focus_order', 13],
+    [47, 'initial_focus', 8],
+    [48, 'submits', 8],
+    [49, 'follows_overlay', 8],
+    [50, 'measure', 9],
+    [51, 'frame', 14, 0, Frame_Enum],
+    [52, 'follows_placement', 8],
+    [53, 'range', 11, 0, Range.codec, 'input'],
+    [54, 'bindings', 11, 1, Binding.codec],
+    [55, 'list', 11, 0, List.codec],
+    [56, 'timelines', 11, 1, Timeline.codec],
   ],
   {
     decode: (r: BinaryReader, end: number, m: Node): Node => {
@@ -1154,6 +1659,63 @@ export const Node: MessageType<Node> = /* @__PURE__ */ createMessageType<Node>(
             break
           case 41:
             m.speaking = r.string()
+            break
+          case 42:
+            m.menu = Menu.decode(r, r.delimited(), m.menu ?? {})
+            break
+          case 43:
+            m.documentInput = DocumentInput.decode(
+              r,
+              r.delimited(),
+              m.documentInput ?? {},
+            )
+            break
+          case 44:
+            m.documentText = r.string()
+            break
+          case 45:
+            for (const e = r.run(t), a = (m.gameActions ??= []); r.pos < e;)
+              a.push(r.int32())
+            break
+          case 46:
+            m.focusOrder = r.uint32()
+            break
+          case 47:
+            m.initialFocus = r.bool()
+            break
+          case 48:
+            m.submits = r.bool()
+            break
+          case 49:
+            m.followsOverlay = r.bool()
+            break
+          case 50:
+            m.measure = r.string()
+            break
+          case 51:
+            m.frame = r.int32()
+            break
+          case 52:
+            m.followsPlacement = r.bool()
+            break
+          case 53:
+            m.input = {
+              case: 'range',
+              value: Range.decode(
+                r,
+                r.delimited(),
+                m.input?.case === 'range' ? m.input.value : {},
+              ),
+            }
+            break
+          case 54:
+            ;(m.bindings ??= []).push(Binding.decode(r, r.delimited(), {}))
+            break
+          case 55:
+            m.list = List.decode(r, r.delimited(), m.list ?? {})
+            break
+          case 56:
+            ;(m.timelines ??= []).push(Timeline.decode(r, r.delimited(), {}))
             break
           default:
             r.skip(t)
@@ -1340,9 +1902,573 @@ export const Node: MessageType<Node> = /* @__PURE__ */ createMessageType<Node>(
         const v = m.speaking
         if (v) w.uint32(330).string(v)
       }
+      {
+        const v = m.menu
+        if (v != null) Menu.writeField(w, 42, v)
+      }
+      {
+        const v = m.documentInput
+        if (v != null) DocumentInput.writeField(w, 43, v)
+      }
+      {
+        const v = m.documentText
+        if (v) w.uint32(354).string(v)
+      }
+      {
+        const a = m.gameActions
+        if (a != null && a.length > 0) {
+          const s = w.uint32(362).fork()
+          for (const e of a) w.int32(e)
+          w.join(s)
+        }
+      }
+      {
+        const v = m.focusOrder
+        if (v) w.uint32(368).uint32(v)
+      }
+      {
+        const v = m.initialFocus
+        if (v) w.uint32(376).bool(v)
+      }
+      {
+        const v = m.submits
+        if (v) w.uint32(384).bool(v)
+      }
+      {
+        const v = m.followsOverlay
+        if (v) w.uint32(392).bool(v)
+      }
+      {
+        const v = m.measure
+        if (v) w.uint32(402).string(v)
+      }
+      {
+        const v = m.frame
+        if (v) w.uint32(408).int32(v)
+      }
+      {
+        const v = m.followsPlacement
+        if (v) w.uint32(416).bool(v)
+      }
+      {
+        const o = m.input
+        if (o?.case === 'range' && o.value != null)
+          Range.writeField(w, 53, o.value)
+      }
+      {
+        const a = m.bindings
+        if (a != null) for (const e of a) Binding.writeField(w, 54, e)
+      }
+      {
+        const v = m.list
+        if (v != null) List.writeField(w, 55, v)
+      }
+      {
+        const a = m.timelines
+        if (a != null) for (const e of a) Timeline.writeField(w, 56, e)
+      }
     },
   },
 )
+
+/**
+ * List is a scrolling list of keyed rows, which may hold far more rows than a
+ * tree holds nodes. The mod keeps every row in order and sends here only the
+ * window of rows the player's renderer asked for with a UiWindowEvent, with
+ * the list's total, so the screen carries only the rows near the visible box
+ * and the renderer builds a panel only for those. Showing a list, or scrolling
+ * it, costs the window and not the list. The list scrolls with the mouse wheel
+ * over it.
+ *
+ * The list takes the keyboard and controller as one panel and holds which
+ * row has the focus by key, so the focus stays on its row as rows arrive,
+ * leave or move, and passes to the next row, or the one before the last,
+ * when its own row leaves. The player chooses the focused row with Enter or
+ * the controller's confirm, or any row by clicking it, and the mod hears its
+ * key as the list's input. The mod's selected names the row it draws as
+ * chosen.
+ *
+ * @generated from message modlock.wasm.ui.List
+ */
+export interface List {
+  /**
+   * Row is the template each row draws: its nodes, at most 16, with the node
+   * whose id is empty as the row's own panel, whose children name the others
+   * by id. A label's text and a node's variables fill each "{field}" from the
+   * row's fields, and an image that is "{field}" shows that field, which must
+   * name an image from the game's content. A template node is a panel, a
+   * label or an image.
+   */
+  row?: Node[]
+  /**
+   * RowHeight is each row's height in layout pixels, 1 to 1000.
+   */
+  rowHeight?: number
+  /**
+   * First is the place of rows[0] in the whole list, and Total the number of
+   * rows the list holds, at most 20,000.
+   */
+  first?: number
+  total?: number
+  /**
+   * Rows holds the rows in the window the renderer asked for, in order: at
+   * most 256, each key distinct.
+   */
+  rows?: Row[]
+  /**
+   * FocusStyle is laid over the focused row's own style, and SelectedStyle
+   * over the selected row's.
+   */
+  focusStyle?: Style
+  selectedStyle?: Style
+  /**
+   * Selected is the key of the row the mod draws as chosen, or empty when
+   * the list holds no such row.
+   */
+  selected?: string
+  /**
+   * Focus is the key the renderer last said has the focus, and FocusAt its
+   * place in the whole list, unset when the list holds no such row. The
+   * renderer reads them to keep the focus on its row as rows come and go.
+   */
+  focus?: string
+  focusAt?: number
+}
+
+export const List: MessageType<List> = /* @__PURE__ */ createMessageType<List>(
+  'modlock.wasm.ui.List',
+  () => [
+    [1, 'row', 11, 1, Node.codec],
+    [2, 'row_height', 2],
+    [3, 'first', 13],
+    [4, 'total', 13],
+    [5, 'rows', 11, 1, Row.codec],
+    [6, 'focus_style', 11, 0, Style.codec],
+    [7, 'selected_style', 11, 0, Style.codec],
+    [8, 'selected', 9],
+    [9, 'focus', 9],
+    [10, 'focus_at', 13, 4],
+  ],
+  {
+    decode: (r: BinaryReader, end: number, m: List): List => {
+      while (r.pos < end) {
+        const t = r.tag()
+        if ((t & 7) === 4) return m
+        switch (t >>> 3) {
+          case 1:
+            ;(m.row ??= []).push(Node.decode(r, r.delimited(), {}))
+            break
+          case 2:
+            m.rowHeight = r.float()
+            break
+          case 3:
+            m.first = r.uint32()
+            break
+          case 4:
+            m.total = r.uint32()
+            break
+          case 5:
+            ;(m.rows ??= []).push(Row.decode(r, r.delimited(), {}))
+            break
+          case 6:
+            m.focusStyle = Style.decode(r, r.delimited(), m.focusStyle ?? {})
+            break
+          case 7:
+            m.selectedStyle = Style.decode(
+              r,
+              r.delimited(),
+              m.selectedStyle ?? {},
+            )
+            break
+          case 8:
+            m.selected = r.string()
+            break
+          case 9:
+            m.focus = r.string()
+            break
+          case 10:
+            m.focusAt = r.uint32()
+            break
+          default:
+            r.skip(t)
+        }
+      }
+      return m
+    },
+    encode: (m: List, w: Writer): void => {
+      {
+        const a = m.row
+        if (a != null) for (const e of a) Node.writeField(w, 1, e)
+      }
+      {
+        const v = m.rowHeight
+        if (v != null && v !== 0) w.uint32(21).float(v)
+      }
+      {
+        const v = m.first
+        if (v) w.uint32(24).uint32(v)
+      }
+      {
+        const v = m.total
+        if (v) w.uint32(32).uint32(v)
+      }
+      {
+        const a = m.rows
+        if (a != null) for (const e of a) Row.writeField(w, 5, e)
+      }
+      {
+        const v = m.focusStyle
+        if (v != null) Style.writeField(w, 6, v)
+      }
+      {
+        const v = m.selectedStyle
+        if (v != null) Style.writeField(w, 7, v)
+      }
+      {
+        const v = m.selected
+        if (v) w.uint32(66).string(v)
+      }
+      {
+        const v = m.focus
+        if (v) w.uint32(74).string(v)
+      }
+      {
+        const v = m.focusAt
+        if (v != null) w.uint32(80).uint32(v)
+      }
+    },
+  },
+)
+
+/**
+ * Row is one row of a list's window, known by its key. The mod orders the
+ * rows; the renderer draws them in the order they come.
+ *
+ * @generated from message modlock.wasm.ui.Row
+ */
+export interface Row {
+  /**
+   * Key names the row within its list: one to 64 bytes.
+   */
+  key?: string
+  /**
+   * Fields hold the values the row's template shows, at most 16, by name.
+   */
+  fields?: { [key: string]: string }
+}
+
+export const Row: MessageType<Row> = /* @__PURE__ */ createMessageType<Row>(
+  'modlock.wasm.ui.Row',
+  () => [
+    [1, 'key', 9],
+    [4, 'fields', 9, 584],
+  ],
+  {
+    decode: (r: BinaryReader, end: number, m: Row): Row => {
+      while (r.pos < end) {
+        const t = r.tag()
+        if ((t & 7) === 4) return m
+        switch (t >>> 3) {
+          case 1:
+            m.key = r.string()
+            break
+          case 4: {
+            const [k, v] = r.entry(
+              (r) => r.string(),
+              (r) => r.string(),
+              '',
+              '',
+            )
+            m.fields ??= newMap()
+            m.fields[k] = v
+            break
+          }
+          default:
+            r.skip(t)
+        }
+      }
+      return m
+    },
+    encode: (m: Row, w: Writer): void => {
+      {
+        const v = m.key
+        if (v) w.uint32(10).string(v)
+      }
+      {
+        const o = m.fields
+        if (o != null)
+          for (const [k, v] of Object.entries(o)) {
+            const s = w.uint32(34).fork()
+            w.uint32(10).string(k)
+            w.uint32(18).string(v)
+            w.join(s)
+          }
+      }
+    },
+  },
+)
+
+/**
+ * UiWindowEvent is the run of a list's rows a player's renderer asks for:
+ * those near the list's visible box, which it draws as the player scrolls.
+ * The mod answers by drawing the list with that window's rows. A list the
+ * renderer has not asked about yet shows its first 50 rows.
+ *
+ * @generated from message modlock.wasm.ui.UiWindowEvent
+ */
+export interface UiWindowEvent {
+  /**
+   * Player is the player whose screen this is.
+   */
+  player?: number
+  /**
+   * Node is the list node's id.
+   */
+  node?: string
+  /**
+   * First is the place of the first row, and count the number of rows, at
+   * most 256.
+   */
+  first?: number
+  count?: number
+  /**
+   * Focus is the key of the row that has the focus, or empty for none.
+   */
+  focus?: string
+}
+
+export const UiWindowEvent: MessageType<UiWindowEvent> =
+  /* @__PURE__ */ createMessageType<UiWindowEvent>(
+    'modlock.wasm.ui.UiWindowEvent',
+    () => [
+      [1, 'player', 5],
+      [2, 'node', 9],
+      [3, 'first', 13],
+      [4, 'count', 13],
+      [5, 'focus', 9],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: UiWindowEvent,
+      ): UiWindowEvent => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.player = r.int32()
+              break
+            case 2:
+              m.node = r.string()
+              break
+            case 3:
+              m.first = r.uint32()
+              break
+            case 4:
+              m.count = r.uint32()
+              break
+            case 5:
+              m.focus = r.string()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: UiWindowEvent, w: Writer): void => {
+        {
+          const v = m.player
+          if (v) w.uint32(8).int32(v)
+        }
+        {
+          const v = m.node
+          if (v) w.uint32(18).string(v)
+        }
+        {
+          const v = m.first
+          if (v) w.uint32(24).uint32(v)
+        }
+        {
+          const v = m.count
+          if (v) w.uint32(32).uint32(v)
+        }
+        {
+          const v = m.focus
+          if (v) w.uint32(42).string(v)
+        }
+      },
+    },
+  )
+
+/**
+ * Binding sets parts of one panel of a layout. A property the binding leaves
+ * unset keeps the author's value, and one it stops setting returns to it. The
+ * renderer looks the panel up only within the layout's own panel, so a
+ * binding reaches no other mod's panels and none of the game's. A panel the
+ * layout lacks leaves that binding undrawn, which the renderer logs once, and
+ * the rest drawn. When the game builds the layout again, the renderer finds
+ * the panels again and applies every binding.
+ *
+ * @generated from message modlock.wasm.ui.Binding
+ */
+export interface Binding {
+  /**
+   * Panel is the panel's id in the layout: one to 64 letters, digits, '_',
+   * '-' and '.'.
+   */
+  panel?: string
+  /**
+   * Text is a label's words, at most 1024 bytes.
+   */
+  text?: string
+  /**
+   * Visible shows or hides the panel.
+   */
+  visible?: boolean
+  /**
+   * Press makes the panel's press reach the mod as a press of the layout
+   * node, as a layout's script sends one, with the panel's id as its action
+   * and no payload. A layout that holds any binding takes presses only from
+   * the bindings that press, so a press of a panel the mod no longer binds is
+   * refused, and so is one its script sends.
+   */
+  press?: boolean
+  /**
+   * Token is localized text, as a label's token is: '#' then letters, digits,
+   * '_', '-' and '.', shown in the player's language in place of text.
+   */
+  token?: string
+  /**
+   * Variables fill the token's {s:name} places, as a label's do.
+   */
+  variables?: { [key: string]: string }
+  /**
+   * Classes are added to the panel's own, for the layout's sheets to style.
+   */
+  classes?: string[]
+  /**
+   * Style is written over the panel's inline style, property by property, as
+   * a node's style is; a property it stops setting goes back to the author's.
+   */
+  style?: Style
+  /**
+   * Image is a path in the game's content the panel shows, as an image
+   * node's is. The game cannot read a panel's image back, so the last image a
+   * binding set stays until the layout loads again.
+   */
+  image?: string
+}
+
+export const Binding: MessageType<Binding> =
+  /* @__PURE__ */ createMessageType<Binding>(
+    'modlock.wasm.ui.Binding',
+    () => [
+      [1, 'panel', 9],
+      [2, 'text', 9, 4],
+      [3, 'visible', 8, 4],
+      [4, 'press', 8],
+      [5, 'token', 9, 4],
+      [6, 'variables', 9, 584],
+      [7, 'classes', 9, 1],
+      [8, 'style', 11, 0, Style.codec],
+      [9, 'image', 9, 4],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: Binding): Binding => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.panel = r.string()
+              break
+            case 2:
+              m.text = r.string()
+              break
+            case 3:
+              m.visible = r.bool()
+              break
+            case 4:
+              m.press = r.bool()
+              break
+            case 5:
+              m.token = r.string()
+              break
+            case 6: {
+              const [k, v] = r.entry(
+                (r) => r.string(),
+                (r) => r.string(),
+                '',
+                '',
+              )
+              m.variables ??= newMap()
+              m.variables[k] = v
+              break
+            }
+            case 7:
+              ;(m.classes ??= []).push(r.string())
+              break
+            case 8:
+              m.style = Style.decode(r, r.delimited(), m.style ?? {})
+              break
+            case 9:
+              m.image = r.string()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: Binding, w: Writer): void => {
+        {
+          const v = m.panel
+          if (v) w.uint32(10).string(v)
+        }
+        {
+          const v = m.text
+          if (v != null) w.uint32(18).string(v)
+        }
+        {
+          const v = m.visible
+          if (v != null) w.uint32(24).bool(v)
+        }
+        {
+          const v = m.press
+          if (v) w.uint32(32).bool(v)
+        }
+        {
+          const v = m.token
+          if (v != null) w.uint32(42).string(v)
+        }
+        {
+          const o = m.variables
+          if (o != null)
+            for (const [k, v] of Object.entries(o)) {
+              const s = w.uint32(50).fork()
+              w.uint32(10).string(k)
+              w.uint32(18).string(v)
+              w.join(s)
+            }
+        }
+        {
+          const a = m.classes
+          if (a != null) for (const e of a) w.uint32(58).string(e)
+        }
+        {
+          const v = m.style
+          if (v != null) Style.writeField(w, 8, v)
+        }
+        {
+          const v = m.image
+          if (v != null) w.uint32(74).string(v)
+        }
+      },
+    },
+  )
 
 /**
  * Clock is a time a label counts in the player's game.
@@ -1623,13 +2749,6 @@ export interface Cue {
    * plays it out.
    */
   seconds?: number
-  /**
-   * Delay is how long the renderer waits before it plays the sound, in
-   * seconds, so a mod times a run of sounds, such as a wheel's ticks, in one
-   * draw. A cue whose mod leaves or clears its interface before then does
-   * not play.
-   */
-  delay?: number
 }
 
 export const Cue: MessageType<Cue> = /* @__PURE__ */ createMessageType<Cue>(
@@ -1638,7 +2757,6 @@ export const Cue: MessageType<Cue> = /* @__PURE__ */ createMessageType<Cue>(
     [1, 'number', 13],
     [2, 'sound', 9],
     [3, 'seconds', 2],
-    [4, 'delay', 2],
   ],
   {
     decode: (r: BinaryReader, end: number, m: Cue): Cue => {
@@ -1654,9 +2772,6 @@ export const Cue: MessageType<Cue> = /* @__PURE__ */ createMessageType<Cue>(
             break
           case 3:
             m.seconds = r.float()
-            break
-          case 4:
-            m.delay = r.float()
             break
           default:
             r.skip(t)
@@ -1677,13 +2792,351 @@ export const Cue: MessageType<Cue> = /* @__PURE__ */ createMessageType<Cue>(
         const v = m.seconds
         if (v != null && v !== 0) w.uint32(29).float(v)
       }
+    },
+  },
+)
+
+/**
+ * Timeline is a timed presentation: steps at times from its start that
+ * change named nodes' looks and play sounds, on one clock. A finished
+ * timeline keeps its last looks until the mod starts it again or cancels it
+ * by dropping it, which clears its looks and plays nothing more. A
+ * renderer that first sees a run already under way, such as one that
+ * reloads, joins it at its end: it shows the last looks and plays no sound.
+ *
+ * @generated from message modlock.wasm.ui.Timeline
+ */
+export interface Timeline {
+  /**
+   * Id names the timeline among the root's.
+   */
+  id?: string
+  /**
+   * Run counts the mod's starts of the timeline: a rise starts it again from
+   * its start, clearing the looks the last run gave.
+   */
+  run?: number
+  /**
+   * Clock is the clock the steps' times run on.
+   */
+  clock?: TimelineClock
+  /**
+   * Steps are the timeline's steps, in any order.
+   */
+  steps?: TimelineStep[]
+}
+
+export const Timeline: MessageType<Timeline> =
+  /* @__PURE__ */ createMessageType<Timeline>(
+    'modlock.wasm.ui.Timeline',
+    () => [
+      [1, 'id', 9],
+      [2, 'run', 13],
+      [4, 'clock', 14, 0, TimelineClock_Enum],
+      [5, 'steps', 11, 1, TimelineStep.codec],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: Timeline): Timeline => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.id = r.string()
+              break
+            case 2:
+              m.run = r.uint32()
+              break
+            case 4:
+              m.clock = r.int32()
+              break
+            case 5:
+              ;(m.steps ??= []).push(TimelineStep.decode(r, r.delimited(), {}))
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: Timeline, w: Writer): void => {
+        {
+          const v = m.id
+          if (v) w.uint32(10).string(v)
+        }
+        {
+          const v = m.run
+          if (v) w.uint32(16).uint32(v)
+        }
+        {
+          const v = m.clock
+          if (v) w.uint32(32).int32(v)
+        }
+        {
+          const a = m.steps
+          if (a != null) for (const e of a) TimelineStep.writeField(w, 5, e)
+        }
+      },
+    },
+  )
+
+/**
+ * TimelineStep is one moment of a timeline.
+ *
+ * @generated from message modlock.wasm.ui.TimelineStep
+ */
+export interface TimelineStep {
+  /**
+   * At is the step's time from the timeline's start, in seconds, 0 to 60.
+   */
+  at?: number
+  /**
+   * Measure names the nodes whose look the step sets by their measure, each
+   * node of that name taking it, or nothing for a step that only plays a
+   * sound.
+   */
+  measure?: string
+  /**
+   * Classes and Style are the nodes' look from this step on: classes added
+   * to their own and a style laid over their own, replacing the look an
+   * earlier step gave them. A style change eases by the node's transition. As with
+   * hover, the style sets only the properties that a node's own style sets
+   * or that have a resting value to return to when the look ends.
+   */
+  classes?: string[]
+  style?: Style
+  /**
+   * Sound is a game sound event to play at the step, named as Node's sound
+   * is, cut after seconds unless seconds is zero.
+   */
+  sound?: string
+  seconds?: number
+}
+
+export const TimelineStep: MessageType<TimelineStep> =
+  /* @__PURE__ */ createMessageType<TimelineStep>(
+    'modlock.wasm.ui.TimelineStep',
+    () => [
+      [1, 'at', 2],
+      [2, 'measure', 9],
+      [3, 'classes', 9, 1],
+      [4, 'style', 11, 0, Style.codec],
+      [5, 'sound', 9],
+      [6, 'seconds', 2],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: TimelineStep): TimelineStep => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.at = r.float()
+              break
+            case 2:
+              m.measure = r.string()
+              break
+            case 3:
+              ;(m.classes ??= []).push(r.string())
+              break
+            case 4:
+              m.style = Style.decode(r, r.delimited(), m.style ?? {})
+              break
+            case 5:
+              m.sound = r.string()
+              break
+            case 6:
+              m.seconds = r.float()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: TimelineStep, w: Writer): void => {
+        {
+          const v = m.at
+          if (v != null && v !== 0) w.uint32(13).float(v)
+        }
+        {
+          const v = m.measure
+          if (v) w.uint32(18).string(v)
+        }
+        {
+          const a = m.classes
+          if (a != null) for (const e of a) w.uint32(26).string(e)
+        }
+        {
+          const v = m.style
+          if (v != null) Style.writeField(w, 4, v)
+        }
+        {
+          const v = m.sound
+          if (v) w.uint32(42).string(v)
+        }
+        {
+          const v = m.seconds
+          if (v != null && v !== 0) w.uint32(53).float(v)
+        }
+      },
+    },
+  )
+
+/**
+ * Menu defines a local surface, not a stream of key events for the mod.
+ *
+ * @generated from message modlock.wasm.ui.Menu
+ */
+export interface Menu {
+  /**
+   * Mode selects what the scoreboard input does.
+   */
+  mode?: MenuMode
+  /**
+   * OpenLabel names the optional opener shown while the children are hidden.
+   */
+  openLabel?: string
+  /**
+   * OpenRequest opens once when it advances within this surface's lifetime.
+   * A request the stock interface or another open menu blocks waits, and
+   * opens once nothing blocks it, unless the menu is gone by then. One
+   * request waits at a time: within a mod the higher priority, otherwise the
+   * newer.
+   */
+  openRequest?: number
+  /**
+   * Priority orders this mod's own menus: a request waits while the mod's
+   * open menu has a higher priority, and otherwise replaces it. Another mod's
+   * open menu always keeps a request waiting, and the stock interface always
+   * wins.
+   */
+  priority?: number
+}
+
+export const Menu: MessageType<Menu> = /* @__PURE__ */ createMessageType<Menu>(
+  'modlock.wasm.ui.Menu',
+  () => [
+    [1, 'mode', 14, 0, MenuMode_Enum],
+    [2, 'open_label', 9],
+    [3, 'open_request', 13],
+    [4, 'priority', 5],
+  ],
+  {
+    decode: (r: BinaryReader, end: number, m: Menu): Menu => {
+      while (r.pos < end) {
+        const t = r.tag()
+        if ((t & 7) === 4) return m
+        switch (t >>> 3) {
+          case 1:
+            m.mode = r.int32()
+            break
+          case 2:
+            m.openLabel = r.string()
+            break
+          case 3:
+            m.openRequest = r.uint32()
+            break
+          case 4:
+            m.priority = r.int32()
+            break
+          default:
+            r.skip(t)
+        }
+      }
+      return m
+    },
+    encode: (m: Menu, w: Writer): void => {
       {
-        const v = m.delay
-        if (v != null && v !== 0) w.uint32(37).float(v)
+        const v = m.mode
+        if (v) w.uint32(8).int32(v)
+      }
+      {
+        const v = m.openLabel
+        if (v) w.uint32(18).string(v)
+      }
+      {
+        const v = m.openRequest
+        if (v) w.uint32(24).uint32(v)
+      }
+      {
+        const v = m.priority
+        if (v) w.uint32(32).int32(v)
       }
     },
   },
 )
+
+/**
+ * DocumentInput presents an initially empty, multiline draft and a submit button.
+ *
+ * @generated from message modlock.wasm.ui.DocumentInput
+ */
+export interface DocumentInput {
+  /**
+   * Placeholder is shown when the draft is empty.
+   */
+  placeholder?: string
+  /**
+   * SubmitLabel names the submit button; empty means "Submit".
+   */
+  submitLabel?: string
+  /**
+   * Control identifies the current player and form lifetime. The host sets it
+   * on accepted trees, never taking a value written by a mod.
+   */
+  control?: bigint
+}
+
+export const DocumentInput: MessageType<DocumentInput> =
+  /* @__PURE__ */ createMessageType<DocumentInput>(
+    'modlock.wasm.ui.DocumentInput',
+    () => [
+      [1, 'placeholder', 9],
+      [2, 'submit_label', 9],
+      [3, 'control', 4],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: DocumentInput,
+      ): DocumentInput => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.placeholder = r.string()
+              break
+            case 2:
+              m.submitLabel = r.string()
+              break
+            case 3:
+              m.control = r.uint64()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: DocumentInput, w: Writer): void => {
+        {
+          const v = m.placeholder
+          if (v) w.uint32(10).string(v)
+        }
+        {
+          const v = m.submitLabel
+          if (v) w.uint32(18).string(v)
+        }
+        {
+          const v = m.control
+          if (v) w.uint32(24).uint64(v)
+        }
+      },
+    },
+  )
 
 /**
  * TextEntry is a box the player types a line of text into.
@@ -1983,6 +3436,220 @@ export const Dropdown: MessageType<Dropdown> =
         {
           const v = m.selected
           if (v) w.uint32(16).uint32(v)
+        }
+      },
+    },
+  )
+
+/**
+ * Range is a track with several handles the player drags along it, such as
+ * a minimum, a favored value and a maximum. The handles share the track's
+ * bounds and step and keep their order: a handle stops at its neighbors.
+ * While the player holds a handle the renderer moves it, and a redraw leaves
+ * it alone; the mod hears the handles move as they go and where every handle
+ * ended up when the player lets go, and a cancelled hold puts the handles
+ * back.
+ *
+ * @generated from message modlock.wasm.ui.Range
+ */
+export interface Range {
+  /**
+   * Handles are the track's handles in order along it, one to eight, each
+   * at least the one before.
+   */
+  handles?: RangeHandle[]
+  /**
+   * Min and Max bound every handle; a max no greater than min means 0 to 1.
+   */
+  min?: number
+  max?: number
+  /**
+   * Step is the distance between the values a handle stops at; zero lets it
+   * stop anywhere.
+   */
+  step?: number
+}
+
+export const Range: MessageType<Range> =
+  /* @__PURE__ */ createMessageType<Range>(
+    'modlock.wasm.ui.Range',
+    () => [
+      [1, 'handles', 11, 1, RangeHandle.codec],
+      [2, 'min', 2],
+      [3, 'max', 2],
+      [4, 'step', 2],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: Range): Range => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              ;(m.handles ??= []).push(RangeHandle.decode(r, r.delimited(), {}))
+              break
+            case 2:
+              m.min = r.float()
+              break
+            case 3:
+              m.max = r.float()
+              break
+            case 4:
+              m.step = r.float()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: Range, w: Writer): void => {
+        {
+          const a = m.handles
+          if (a != null) for (const e of a) RangeHandle.writeField(w, 1, e)
+        }
+        {
+          const v = m.min
+          if (v != null && v !== 0) w.uint32(21).float(v)
+        }
+        {
+          const v = m.max
+          if (v != null && v !== 0) w.uint32(29).float(v)
+        }
+        {
+          const v = m.step
+          if (v != null && v !== 0) w.uint32(37).float(v)
+        }
+      },
+    },
+  )
+
+/**
+ * RangeHandle is one handle of a range.
+ *
+ * @generated from message modlock.wasm.ui.RangeHandle
+ */
+export interface RangeHandle {
+  /**
+   * Name names the handle in the events the mod hears: one to 64 letters,
+   * digits, '_', '-' and '.', unique within the range.
+   */
+  name?: string
+  /**
+   * Value is the number the handle holds.
+   */
+  value?: number
+}
+
+export const RangeHandle: MessageType<RangeHandle> =
+  /* @__PURE__ */ createMessageType<RangeHandle>(
+    'modlock.wasm.ui.RangeHandle',
+    () => [
+      [1, 'name', 9],
+      [2, 'value', 2],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: RangeHandle): RangeHandle => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.name = r.string()
+              break
+            case 2:
+              m.value = r.float()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: RangeHandle, w: Writer): void => {
+        {
+          const v = m.name
+          if (v) w.uint32(10).string(v)
+        }
+        {
+          const v = m.value
+          if (v != null && v !== 0) w.uint32(21).float(v)
+        }
+      },
+    },
+  )
+
+/**
+ * RangeEvent reports the player's hold on one handle of a range.
+ *
+ * @generated from message modlock.wasm.ui.RangeEvent
+ */
+export interface RangeEvent {
+  /**
+   * Phase is PRESSED as the player takes the handle, MOVED as it goes,
+   * RELEASED as they let go, and CANCELLED when a stock overlay or the
+   * menu's closing ended the hold, which puts the handles back where they
+   * were, so a mod showing the moves shows its own values again.
+   */
+  phase?: ActionPhase
+  /**
+   * Handle is the name of the handle the player holds.
+   */
+  handle?: string
+  /**
+   * Values are every handle's value in order, on a move or a release: the
+   * host clamps each to the range and its step, and refuses values out of
+   * order.
+   */
+  values?: number[]
+}
+
+export const RangeEvent: MessageType<RangeEvent> =
+  /* @__PURE__ */ createMessageType<RangeEvent>(
+    'modlock.wasm.ui.RangeEvent',
+    () => [
+      [1, 'phase', 14, 0, ActionPhase_Enum],
+      [2, 'handle', 9],
+      [3, 'values', 2, 3],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: RangeEvent): RangeEvent => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.phase = r.int32()
+              break
+            case 2:
+              m.handle = r.string()
+              break
+            case 3:
+              for (const e = r.run(t), a = (m.values ??= []); r.pos < e;)
+                a.push(r.float())
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: RangeEvent, w: Writer): void => {
+        {
+          const v = m.phase
+          if (v) w.uint32(8).int32(v)
+        }
+        {
+          const v = m.handle
+          if (v) w.uint32(18).string(v)
+        }
+        {
+          const a = m.values
+          if (a != null && a.length > 0) {
+            const s = w.uint32(26).fork()
+            for (const e of a) w.float(e)
+            w.join(s)
+          }
         }
       },
     },
@@ -3749,12 +5416,20 @@ export interface Screen {
    * Trees holds one tree per mod that shows this player anything.
    */
   trees?: Tree[]
+  /**
+   * Paused is true while the game is paused, which holds every timeline on
+   * the game's clock.
+   */
+  paused?: boolean
 }
 
 export const Screen: MessageType<Screen> =
   /* @__PURE__ */ createMessageType<Screen>(
     'modlock.wasm.ui.Screen',
-    () => [[1, 'trees', 11, 1, Tree.codec]],
+    () => [
+      [1, 'trees', 11, 1, Tree.codec],
+      [2, 'paused', 8],
+    ],
     {
       decode: (r: BinaryReader, end: number, m: Screen): Screen => {
         while (r.pos < end) {
@@ -3763,6 +5438,9 @@ export const Screen: MessageType<Screen> =
           switch (t >>> 3) {
             case 1:
               ;(m.trees ??= []).push(Tree.decode(r, r.delimited(), {}))
+              break
+            case 2:
+              m.paused = r.bool()
               break
             default:
               r.skip(t)
@@ -3774,6 +5452,10 @@ export const Screen: MessageType<Screen> =
         {
           const a = m.trees
           if (a != null) for (const e of a) Tree.writeField(w, 1, e)
+        }
+        {
+          const v = m.paused
+          if (v) w.uint32(16).bool(v)
         }
       },
     },
@@ -3888,6 +5570,8 @@ export interface UiInputEvent {
     | { value: boolean; case: 'on' }
     | { value: number; case: 'choice' }
     | { value: Wheel; case: 'wheel' }
+    | { value: RangeEvent; case: 'range' }
+    | { value: string; case: 'row' }
 }
 
 export const UiInputEvent: MessageType<UiInputEvent> =
@@ -3901,6 +5585,8 @@ export const UiInputEvent: MessageType<UiInputEvent> =
       [5, 'on', 8, 0, 0, 'value'],
       [6, 'choice', 13, 0, 0, 'value'],
       [7, 'wheel', 11, 0, Wheel.codec, 'value'],
+      [8, 'range', 11, 0, RangeEvent.codec, 'value'],
+      [9, 'row', 9, 0, 0, 'value'],
     ],
     {
       decode: (r: BinaryReader, end: number, m: UiInputEvent): UiInputEvent => {
@@ -3935,6 +5621,19 @@ export const UiInputEvent: MessageType<UiInputEvent> =
                   m.value?.case === 'wheel' ? m.value.value : {},
                 ),
               }
+              break
+            case 8:
+              m.value = {
+                case: 'range',
+                value: RangeEvent.decode(
+                  r,
+                  r.delimited(),
+                  m.value?.case === 'range' ? m.value.value : {},
+                ),
+              }
+              break
+            case 9:
+              m.value = { case: 'row', value: r.string() }
               break
             default:
               r.skip(t)
@@ -3974,6 +5673,553 @@ export const UiInputEvent: MessageType<UiInputEvent> =
           const o = m.value
           if (o?.case === 'wheel' && o.value != null)
             Wheel.writeField(w, 7, o.value)
+        }
+        {
+          const o = m.value
+          if (o?.case === 'range' && o.value != null)
+            RangeEvent.writeField(w, 8, o.value)
+        }
+        {
+          const o = m.value
+          if (o?.case === 'row' && o.value != null) w.uint32(74).string(o.value)
+        }
+      },
+    },
+  )
+
+/**
+ * UiDocumentEvent ends one submission from a player's document input: the
+ * whole document, or why it did not arrive.
+ *
+ * @generated from message modlock.wasm.ui.UiDocumentEvent
+ */
+export interface UiDocumentEvent {
+  /**
+   * Player is the player who submitted.
+   */
+  player?: number
+  /**
+   * Node is the id of the document input.
+   */
+  node?: string
+  /**
+   * Result is the submission's outcome.
+   *
+   * @generated from oneof modlock.wasm.ui.UiDocumentEvent.result
+   */
+  result?:
+    | { value?: undefined; case: undefined }
+    | { value: DocumentDelivered; case: 'delivered' }
+    | { value: DocumentFailed; case: 'failed' }
+}
+
+export const UiDocumentEvent: MessageType<UiDocumentEvent> =
+  /* @__PURE__ */ createMessageType<UiDocumentEvent>(
+    'modlock.wasm.ui.UiDocumentEvent',
+    () => [
+      [1, 'player', 5],
+      [2, 'node', 9],
+      [3, 'delivered', 11, 0, DocumentDelivered.codec, 'result'],
+      [4, 'failed', 11, 0, DocumentFailed.codec, 'result'],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: UiDocumentEvent,
+      ): UiDocumentEvent => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.player = r.int32()
+              break
+            case 2:
+              m.node = r.string()
+              break
+            case 3:
+              m.result = {
+                case: 'delivered',
+                value: DocumentDelivered.decode(
+                  r,
+                  r.delimited(),
+                  m.result?.case === 'delivered' ? m.result.value : {},
+                ),
+              }
+              break
+            case 4:
+              m.result = {
+                case: 'failed',
+                value: DocumentFailed.decode(
+                  r,
+                  r.delimited(),
+                  m.result?.case === 'failed' ? m.result.value : {},
+                ),
+              }
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: UiDocumentEvent, w: Writer): void => {
+        {
+          const v = m.player
+          if (v) w.uint32(8).int32(v)
+        }
+        {
+          const v = m.node
+          if (v) w.uint32(18).string(v)
+        }
+        {
+          const o = m.result
+          if (o?.case === 'delivered' && o.value != null)
+            DocumentDelivered.writeField(w, 3, o.value)
+        }
+        {
+          const o = m.result
+          if (o?.case === 'failed' && o.value != null)
+            DocumentFailed.writeField(w, 4, o.value)
+        }
+      },
+    },
+  )
+
+/**
+ * DocumentDelivered is a submission that arrived whole.
+ *
+ * @generated from message modlock.wasm.ui.DocumentDelivered
+ */
+export interface DocumentDelivered {
+  /**
+   * Text is the document the player submitted, at most 262,144 UTF-8 bytes.
+   */
+  text?: string
+}
+
+export const DocumentDelivered: MessageType<DocumentDelivered> =
+  /* @__PURE__ */ createMessageType<DocumentDelivered>(
+    'modlock.wasm.ui.DocumentDelivered',
+    () => [[1, 'text', 9]],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: DocumentDelivered,
+      ): DocumentDelivered => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.text = r.string()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: DocumentDelivered, w: Writer): void => {
+        {
+          const v = m.text
+          if (v) w.uint32(10).string(v)
+        }
+      },
+    },
+  )
+
+/**
+ * DocumentFailed is a submission that ended without its document.
+ *
+ * @generated from message modlock.wasm.ui.DocumentFailed
+ */
+export interface DocumentFailed {
+  /**
+   * Reason says why it ended.
+   */
+  reason?: DocumentFailure
+}
+
+export const DocumentFailed: MessageType<DocumentFailed> =
+  /* @__PURE__ */ createMessageType<DocumentFailed>(
+    'modlock.wasm.ui.DocumentFailed',
+    () => [[1, 'reason', 14, 0, DocumentFailure_Enum]],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: DocumentFailed,
+      ): DocumentFailed => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.reason = r.int32()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: DocumentFailed, w: Writer): void => {
+        {
+          const v = m.reason
+          if (v) w.uint32(8).int32(v)
+        }
+      },
+    },
+  )
+
+/**
+ * UiActionEvent reports one phase of a game action the mod's root follows.
+ * Each press reaches the mod once as pressed, then once as released or
+ * cancelled.
+ *
+ * @generated from message modlock.wasm.ui.UiActionEvent
+ */
+export interface UiActionEvent {
+  /**
+   * Player is the player who pressed.
+   */
+  player?: number
+  /**
+   * Action is the game action.
+   */
+  action?: GameAction
+  /**
+   * Phase is where the press stands.
+   */
+  phase?: ActionPhase
+}
+
+export const UiActionEvent: MessageType<UiActionEvent> =
+  /* @__PURE__ */ createMessageType<UiActionEvent>(
+    'modlock.wasm.ui.UiActionEvent',
+    () => [
+      [1, 'player', 5],
+      [2, 'action', 14, 0, GameAction_Enum],
+      [3, 'phase', 14, 0, ActionPhase_Enum],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: UiActionEvent,
+      ): UiActionEvent => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.player = r.int32()
+              break
+            case 2:
+              m.action = r.int32()
+              break
+            case 3:
+              m.phase = r.int32()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: UiActionEvent, w: Writer): void => {
+        {
+          const v = m.player
+          if (v) w.uint32(8).int32(v)
+        }
+        {
+          const v = m.action
+          if (v) w.uint32(16).int32(v)
+        }
+        {
+          const v = m.phase
+          if (v) w.uint32(24).int32(v)
+        }
+      },
+    },
+  )
+
+/**
+ * UiOverlayEvent reports the stock overlay that now holds a player's input,
+ * to a mod whose root follows overlays.
+ *
+ * @generated from message modlock.wasm.ui.UiOverlayEvent
+ */
+export interface UiOverlayEvent {
+  /**
+   * Player is the player whose input moved.
+   */
+  player?: number
+  /**
+   * Overlay is the overlay that holds it, or OVERLAY_NONE.
+   */
+  overlay?: Overlay
+}
+
+export const UiOverlayEvent: MessageType<UiOverlayEvent> =
+  /* @__PURE__ */ createMessageType<UiOverlayEvent>(
+    'modlock.wasm.ui.UiOverlayEvent',
+    () => [
+      [1, 'player', 5],
+      [2, 'overlay', 14, 0, Overlay_Enum],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: UiOverlayEvent,
+      ): UiOverlayEvent => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.player = r.int32()
+              break
+            case 2:
+              m.overlay = r.int32()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: UiOverlayEvent, w: Writer): void => {
+        {
+          const v = m.player
+          if (v) w.uint32(8).int32(v)
+        }
+        {
+          const v = m.overlay
+          if (v) w.uint32(16).int32(v)
+        }
+      },
+    },
+  )
+
+/**
+ * Bounds is a box on a player's screen in layout units, the units of a
+ * style's pixels, measured from the screen's top left corner. The screen is
+ * 1080 layout units tall at every resolution.
+ *
+ * @generated from message modlock.wasm.ui.Bounds
+ */
+export interface Bounds {
+  /**
+   * X is the box's left edge.
+   */
+  x?: number
+  /**
+   * Y is the box's top edge.
+   */
+  y?: number
+  /**
+   * Width is the box's width.
+   */
+  width?: number
+  /**
+   * Height is the box's height.
+   */
+  height?: number
+}
+
+export const Bounds: MessageType<Bounds> =
+  /* @__PURE__ */ createMessageType<Bounds>(
+    'modlock.wasm.ui.Bounds',
+    () => [
+      [1, 'x', 5],
+      [2, 'y', 5],
+      [3, 'width', 5],
+      [4, 'height', 5],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: Bounds): Bounds => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.x = r.int32()
+              break
+            case 2:
+              m.y = r.int32()
+              break
+            case 3:
+              m.width = r.int32()
+              break
+            case 4:
+              m.height = r.int32()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: Bounds, w: Writer): void => {
+        {
+          const v = m.x
+          if (v) w.uint32(8).int32(v)
+        }
+        {
+          const v = m.y
+          if (v) w.uint32(16).int32(v)
+        }
+        {
+          const v = m.width
+          if (v) w.uint32(24).int32(v)
+        }
+        {
+          const v = m.height
+          if (v) w.uint32(32).int32(v)
+        }
+      },
+    },
+  )
+
+/**
+ * UiPlacementEvent reports where a player's screen places a mod's
+ * interface, to a mod whose root follows placement. Each event holds the
+ * whole placement.
+ *
+ * @generated from message modlock.wasm.ui.UiPlacementEvent
+ */
+export interface UiPlacementEvent {
+  /**
+   * Player is the player whose screen this is.
+   */
+  player?: number
+  /**
+   * Screen is the whole screen, at the origin.
+   */
+  screen?: Bounds
+  /**
+   * Hud is the frame the game lays its own HUD out in.
+   */
+  hud?: Bounds
+  /**
+   * Measured holds the bounds of each node the tree names with measure,
+   * once the renderer has laid it out, in the order of their names.
+   */
+  measured?: Measured[]
+}
+
+export const UiPlacementEvent: MessageType<UiPlacementEvent> =
+  /* @__PURE__ */ createMessageType<UiPlacementEvent>(
+    'modlock.wasm.ui.UiPlacementEvent',
+    () => [
+      [1, 'player', 5],
+      [2, 'screen', 11, 0, Bounds.codec],
+      [3, 'hud', 11, 0, Bounds.codec],
+      [4, 'measured', 11, 1, Measured.codec],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: UiPlacementEvent,
+      ): UiPlacementEvent => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.player = r.int32()
+              break
+            case 2:
+              m.screen = Bounds.decode(r, r.delimited(), m.screen ?? {})
+              break
+            case 3:
+              m.hud = Bounds.decode(r, r.delimited(), m.hud ?? {})
+              break
+            case 4:
+              ;(m.measured ??= []).push(Measured.decode(r, r.delimited(), {}))
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: UiPlacementEvent, w: Writer): void => {
+        {
+          const v = m.player
+          if (v) w.uint32(8).int32(v)
+        }
+        {
+          const v = m.screen
+          if (v != null) Bounds.writeField(w, 2, v)
+        }
+        {
+          const v = m.hud
+          if (v != null) Bounds.writeField(w, 3, v)
+        }
+        {
+          const a = m.measured
+          if (a != null) for (const e of a) Measured.writeField(w, 4, e)
+        }
+      },
+    },
+  )
+
+/**
+ * Measured is the bounds of the node a tree names with measure.
+ *
+ * @generated from message modlock.wasm.ui.Measured
+ */
+export interface Measured {
+  /**
+   * Name is the node's measure.
+   */
+  name?: string
+  /**
+   * Bounds is where the screen laid the node out.
+   */
+  bounds?: Bounds
+}
+
+export const Measured: MessageType<Measured> =
+  /* @__PURE__ */ createMessageType<Measured>(
+    'modlock.wasm.ui.Measured',
+    () => [
+      [1, 'name', 9],
+      [2, 'bounds', 11, 0, Bounds.codec],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: Measured): Measured => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.name = r.string()
+              break
+            case 2:
+              m.bounds = Bounds.decode(r, r.delimited(), m.bounds ?? {})
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: Measured, w: Writer): void => {
+        {
+          const v = m.name
+          if (v) w.uint32(10).string(v)
+        }
+        {
+          const v = m.bounds
+          if (v != null) Bounds.writeField(w, 2, v)
         }
       },
     },

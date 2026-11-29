@@ -11,6 +11,7 @@ import { type AbilityRow, HudPart } from '../../src/wasm/ui/ui.pb.js'
 import { children } from './abilities.js'
 import { type AbilityHost, AbilityHud } from './ability-hud.js'
 import { holdsVisibility } from './native.js'
+import { clearVisibility } from './visibility.js'
 
 export { BAR_GATE, BAR_MARK, SAME_CLICK_SECONDS } from './ability-hud.js'
 
@@ -22,6 +23,7 @@ export interface GuardPanel {
   hittest: boolean
   readonly style: Record<string, string | null>
   IsValid(): boolean
+  FindChild(id: string): GuardPanel | null
   FindChildTraverse(id: string): GuardPanel | null
   FindChildrenWithClassTraverse(name: string): GuardPanel[]
   GetChildCount(): number
@@ -98,6 +100,23 @@ export interface Scope {
   readonly restoring: boolean
 }
 
+/** STATUS_CLASSES are the classes the game gives a crowd control indicator, spelled as it spells them. */
+const STATUS_CLASSES = [
+  'Stunned',
+  'Silenced',
+  'Disarmed',
+  'Asleep',
+  'Immobolized',
+]
+
+/** OBJECTIVE_IDS are the panels that show each team's objectives. */
+const OBJECTIVE_IDS = [
+  'objectives_health_friendly',
+  'objectives_health_enemy',
+  'friendly_final_objective_container',
+  'enemy_final_objective_container',
+]
+
 /** Finder returns a part's panels under the game's HUD. */
 export type Finder = (hud: GuardPanel, scope: Scope) => GuardPanel[]
 
@@ -170,6 +189,53 @@ export const finders: Partial<Record<HudPart, Finder>> = {
   [HudPart.INVENTORY]: (hud) => ownPanel(hud, 'ModsContainer'),
   // The ammo warnings sit beside the crosshair, not in it.
   [HudPart.CROSSHAIR]: (hud) => ownPanel(hud, 'crosshair'),
+  [HudPart.CAST_FAILED]: (hud) => ownPanel(hud, 'cast_failed_box'),
+  [HudPart.EVENT_INDICATORS]: (hud) => ownPanel(hud, 'HudEventIndicatorsPanel'),
+  // The game marks each status indicator with its status's class
+  // (hud_event_indicator_status_impact.css), and makes one per event.
+  [HudPart.STATUS_INDICATORS]: (hud) => {
+    const indicators = hud.FindChildTraverse('HudEventIndicatorsPanel')
+    return STATUS_CLASSES.flatMap(
+      (status) => indicators?.FindChildrenWithClassTraverse(status) ?? [],
+    )
+  },
+  [HudPart.KILL_FEED]: (hud) => ownPanel(hud, 'DataFeed'),
+  // hud.xml lays out only the friendly bar; the enemy's id is looked for
+  // too, in case the game makes that bar at run time.
+  [HudPart.OBJECTIVES]: (hud) =>
+    OBJECTIVE_IDS.flatMap((id) => ownPanel(hud, id)),
+  [HudPart.HINTS]: (hud) => ownPanel(hud, 'hintsPanel'),
+  [HudPart.OFFSCREEN_ATTACKERS]: (hud) =>
+    ownPanel(hud, 'damage_indicator_offscreen_enemy'),
+  [HudPart.DAMAGED_TARGET]: (hud) => ownPanel(hud, 'damage_impact'),
+  [HudPart.DAMAGE_REPORT]: (hud) => ownPanel(hud, 'CitadelHudDamageReport'),
+  [HudPart.TESTING_TOOLS]: (hud) => ownPanel(hud, 'hud_hero_testing'),
+  [HudPart.PLAYTEST_NOTICE]: (hud) => ownPanel(hud, 'HudExperimentsContainer'),
+  // The prompt is one of the context actions, which carry no id; the
+  // Broker's and the hideout's stay.
+  [HudPart.SHOP_PROMPT]: (hud) =>
+    hud
+      .FindChildTraverse('context_action_container')
+      ?.FindChildrenWithClassTraverse('action_upgrade') ?? [],
+  [HudPart.UNIT_MARKERS]: (hud) => ownPanel(hud, 'unit_indicators_v2'),
+  // The game makes one toast per notice, so each new one hides on the next
+  // tick. The HUD has two toast managers, its own and the announcements'
+  // (citadel_hud_game_announcements.xml), so both are looked in.
+  [HudPart.FLEX_SLOT_NOTICE]: (hud) =>
+    toastManagers(hud).flatMap((toasts) => {
+      const notices: GuardPanel[] = []
+      for (let index = 0; index < toasts.GetChildCount(); index++) {
+        const toast = toasts.GetChild(index)
+        if (toast && isFlexNotice(toast)) notices.push(toast)
+      }
+      return notices
+    }),
+  // The game shows each reminder by a class on the HUD while an unlock or
+  // upgrade is waiting (hud.css's unlock_available).
+  [HudPart.ABILITY_REMINDERS]: (hud) =>
+    hud
+      .FindChildTraverse('AbilitiesContainer')
+      ?.FindChildrenWithClassTraverse('upgradeReminderUI') ?? [],
   [HudPart.ALL]: (hud, scope) => everything(hud, scope),
 }
 
@@ -219,6 +285,30 @@ function everything(hud: GuardPanel, { kept, restoring }: Scope): GuardPanel[] {
   return [...parts, ...marked]
 }
 
+/**
+ * toastManagers returns the HUD's toast managers: the announcements' one and
+ * the HUD's own, which hud.xml lays out beside the escape menu.
+ */
+function toastManagers(hud: GuardPanel): GuardPanel[] {
+  const announced = hud
+    .FindChildTraverse('CitadelHudGameAnnouncements')
+    ?.FindChildTraverse('ToastManager')
+  const menus = hud.FindChildTraverse('EscapeMenu')?.GetParent()
+  const own = menus?.FindChild('ToastManager')
+  return [...new Set([announced, own])].filter((panel) => panel != null)
+}
+
+/** isFlexNotice reports whether a toast is, or wraps, a flex slot's notice. */
+function isFlexNotice(toast: GuardPanel): boolean {
+  return (
+    toast.paneltype === FLEX_NOTICE ||
+    toast.GetChild(0)?.paneltype === FLEX_NOTICE
+  )
+}
+
+/** FLEX_NOTICE is the panel type of the game's flex slot notice. */
+const FLEX_NOTICE = 'CitadelFlexUnlockMessage'
+
 /** top returns the root of the interface panel sits in. */
 function top(panel: GuardPanel): GuardPanel {
   let root = panel
@@ -241,8 +331,9 @@ function ownPanel(hud: GuardPanel, id: string): GuardPanel[] {
  * true writes "visible", and either outlives every later class change and
  * the script that wrote it, so a guard that wrote visible true kept a
  * reminder the game shows by class drawn in every later game. The guard
- * writes only the inline value; null hands the panel back to its sheets in
- * the same frame.
+ * writes only the inline value, and hands a panel back to its sheets with
+ * clearVisibility, since null alone leaves a panel whose sheets name no
+ * visibility collapsed.
  *
  * The game shows a named part's panels by class alone and writes no inline
  * value on them, so any it carries is a script's, such as a mod's own
@@ -289,11 +380,13 @@ export function hidePanel(panel: GuardPanel, sheets = false): void {
 
 /**
  * restorePanel gives back a panel the guard's mark stands on. A panel drawn
- * by sheets, marked so or named by sheets, gets no inline value, whoever
- * wrote the one it has. Any other gets the inline value its mark records,
- * and an inline value there other than the guard's collapse is a later
- * writer's, so it stands. A panel whose visibility a layout's native changes
- * hold only loses the mark: the layout's release gives it back.
+ * by sheets, marked so or named by sheets, is cleared to them, whoever wrote
+ * the inline value it has, and even when a script cleared the guard's
+ * collapse with null already, which leaves it drawn collapsed. Any other
+ * gets the inline value its mark records, and an inline value there other
+ * than the guard's collapse is a later writer's, so it stands. A panel whose
+ * visibility a layout's native changes hold only loses the mark: the
+ * layout's release gives it back.
  */
 export function restorePanel(panel: GuardPanel, sheets = false): void {
   // Unmarked panels are not the guard's; a marked one loses its mark first.
@@ -301,10 +394,11 @@ export function restorePanel(panel: GuardPanel, sheets = false): void {
   if (mark === '') return
   panel.SetAttributeString(HIDDEN_MARK, '')
   if (holdsVisibility(panel)) return
-  const inline = panel.style.visibility ?? null
-  if (sheets || mark === SHEETS) {
-    if (inline !== null) panel.style.visibility = null
-  } else if (inline === COLLAPSE) panel.style.visibility = recorded(mark)
+  if (sheets || mark === SHEETS) return clearVisibility(panel)
+  if (panel.style.visibility !== COLLAPSE) return
+  const before = recorded(mark)
+  if (before === null) clearVisibility(panel)
+  else panel.style.visibility = before
 }
 
 /**

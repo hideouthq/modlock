@@ -58,6 +58,13 @@ export function activate(context: vscode.ExtensionContext): void {
           value: { mod, event: { player: slot, node, value } },
         },
       }),
+    window: (slot, mod, node, first, count, focus) =>
+      running?.send({
+        body: {
+          case: 'window',
+          value: { mod, event: { player: slot, node, first, count, focus } },
+        },
+      }),
   })
 
   // Report the session's events, and show its players in the sidebar.

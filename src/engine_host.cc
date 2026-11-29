@@ -12,6 +12,7 @@
 #include "modlock/gameinterop/engine_server.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/frame_hook.h"
+#include "modlock/gameinterop/game_data.h"
 #include "modlock/gameinterop/game_rules.h"
 #include "modlock/gameinterop/mapped_module_image.h"
 #include "modlock/gameinterop/respawn_guard.h"
@@ -97,6 +98,8 @@ struct EngineHost::Impl {
 
   std::optional<gameinterop::EngineFrameHook> frame_hook;
   std::optional<gameinterop::NativeChatHook> chat_hook;
+  // post_filter outlives the filters that register with it.
+  std::optional<gameinterop::NativePostFilter> post_filter;
   std::optional<gameinterop::NativePingFilter> ping_filter;
   std::optional<gameinterop::ClientCommandHook> command_hook;
   std::optional<gameinterop::CombatEventsHook> combat_hook;
@@ -187,6 +190,11 @@ std::expected<void, std::string> EngineHost::Open(const std::filesystem::path& g
     impl_->modules.push_back(std::move(*loaded));
   }
 
+  // Resolve the game data before any hook rewrites the code its patterns
+  // read. A gap disables only the features that need it, so the host logs it
+  // and plays on.
+  gameinterop::ResolveGameData();
+
   // Keep every ability from a client its owner does not reach, whatever any
   // mod does, since such an ability crashes the client. A server without the
   // guard still runs.
@@ -241,15 +249,30 @@ std::expected<Subscription, std::string> EngineHost::OnChat(
   return impl_->chats.Add(std::move(callback));
 }
 
+std::expected<gameinterop::NativePostFilter*, std::string> EngineHost::Posts() {
+  if (!impl_->post_filter) {
+    auto posts = gameinterop::NativePostFilter::Install();
+    if (!posts) {
+      return std::unexpected(posts.error());
+    }
+    impl_->post_filter.emplace(std::move(*posts));
+  }
+  return &*impl_->post_filter;
+}
+
 std::expected<Subscription, std::string> EngineHost::OnPing(
     gameinterop::NativePingFilter::Handler callback) {
   // The filter reads each sender's connection from the tracker.
   if (auto tracked = EnsureConnectionHook(); !tracked) {
     return std::unexpected(tracked.error());
   }
+  auto posts = Posts();
+  if (!posts) {
+    return std::unexpected(posts.error());
+  }
   if (!impl_->ping_filter) {
     auto filter = gameinterop::NativePingFilter::Install(
-        [this](const gameinterop::NativePingFilter::Ping& ping, uint64_t& voice_muted) {
+        **posts, [this](const gameinterop::NativePingFilter::Ping& ping, uint64_t& voice_muted) {
           return impl_->pings.Dispatch(ping, voice_muted);
         });
     if (!filter) {

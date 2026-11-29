@@ -31,17 +31,20 @@
 // another way.
 
 import {
+  ActionPhase,
   Align,
   type Clip,
   type Clock,
   ClockFormat,
   type Cue,
+  type Timeline,
   type Curve,
   Decoration,
   Easing,
   type Edges,
   Face,
   Flow,
+  Frame,
   type Gradient,
   GradientShape,
   HeroLook,
@@ -49,6 +52,7 @@ import {
   type Length,
   type Node,
   Overflow,
+  type Range,
   type Region,
   Scaling,
   type Screen,
@@ -73,7 +77,20 @@ import {
   routeAttribute,
   utf8,
 } from './data.js'
+import { LayoutBindings } from './binding.js'
 import { Voices } from './voice.js'
+import { type MenuHost, Menus, type Surface } from './menu.js'
+import { Documents, type Form } from './document.js'
+import {
+  clamp,
+  finite,
+  trackFraction,
+  trackRange,
+  trackValue,
+} from './number.js'
+import { RangeControl, rangeHandles, rangeLook } from './range.js'
+import { Lists, type Window } from './list.js'
+import { Timelines } from './timeline.js'
 
 export {
   actionCommand,
@@ -96,10 +113,17 @@ export interface Panel {
   text: string
   /** value is a native slider's position from 0 to 1. */
   value: number
-  /** actuallayoutwidth is the panel's width in layout units. */
+  /**
+   * actuallayoutwidth is the panel's laid-out width in window pixels, which
+   * equals layout units only where the UI scale is 1, as at 1080 lines.
+   */
   readonly actuallayoutwidth?: number
-  /** actualuiscale_x converts horizontal layout units to window pixels. */
+  /** actualuiscale_x is window pixels per horizontal layout unit. */
   readonly actualuiscale_x?: number
+  /** actuallayoutheight is the panel's laid-out height in window pixels. */
+  readonly actuallayoutheight?: number
+  /** actualuiscale_y is window pixels per vertical layout unit. */
+  readonly actualuiscale_y?: number
   /** GetPositionWithinWindow returns the panel's origin in window pixels. */
   GetPositionWithinWindow?(): { x: number; y: number }
   /** checked reports whether a toggle button is checked. */
@@ -112,6 +136,11 @@ export interface Panel {
   BHasClass?(name: string): boolean
   /** FindChildrenWithClassTraverse finds the top bar's players by class. */
   FindChildrenWithClassTraverse?(name: string): Panel[]
+  BHasKeyFocus?(): boolean
+  BHasDescendantKeyFocus?(): boolean
+  SetFocus?(): void
+  /** SetAcceptsFocus lets a panel made without acceptsfocus take the focus. */
+  SetAcceptsFocus?(accepts: boolean): void
   GetChild(index: number): Panel | null
   FindChildTraverse(id: string): Panel | null
   MoveChildBefore(child: Panel, before: Panel): void
@@ -172,8 +201,11 @@ export interface Panorama {
   Localize?(token: string, panel: Panel): string
 }
 
-/** Press reports a press on a mod's button. */
-export type Press = (mod: string, node: string) => void
+/**
+ * Press reports a press on a mod's button, or, with action, on the panel of
+ * the layout node that a binding names action.
+ */
+export type Press = (mod: string, node: string, action?: string) => void
 
 /** InputValue is the value a player gives one of a mod's inputs. */
 export type InputValue = Exclude<
@@ -320,8 +352,10 @@ export function pressCommand(mod: string, node: string): string {
  * inputCommand is the console command that sends value to the input node in
  * mod's interface, as pressCommand sends a press: text as unpadded base64url
  * of its UTF-8, cut to the 240 bytes the host takes, a number in decimal, a
- * toggle's state as 1 or 0, a choice as its index and a wheel step as
- * wheel:direction:fraction.
+ * toggle's state as 1 or 0, a choice as its index, a wheel step as
+ * wheel:direction:fraction, a hold on a range's handle as
+ * range:phase:handle, which a move or release follows with every handle's
+ * value, and a list's chosen row as row: and its key in unpadded base64url.
  */
 export function inputCommand(
   mod: string,
@@ -333,6 +367,26 @@ export function inputCommand(
   }
   return ''
 }
+
+/**
+ * windowCommand is the console command that asks for the run of rows of the
+ * list node in mod's interface that starts at first and is count long, and
+ * names the focused row's key, if any, in unpadded base64url.
+ */
+export function windowCommand(
+  mod: string,
+  node: string,
+  first: number,
+  count: number,
+  focus: string,
+): string {
+  if (!isSlug(mod) || !isNodeId(node)) return ''
+  const window = `modlockwindow ${mod} ${node} ${first} ${count}`
+  return focus === '' ? window : `${window} ${base64Url(utf8(focus, maxKey))}`
+}
+
+/** maxKey is the most bytes a list row's key holds. */
+const maxKey = 64
 
 /** encodeInput writes an input's value as inputCommand sends it. */
 function encodeInput(value: InputValue): string {
@@ -347,6 +401,15 @@ function encodeInput(value: InputValue): string {
       return String(Math.trunc(finite(value.value)))
     case 'wheel':
       return `wheel:${finite(value.value.delta)}:${clamp(finite(value.value.fraction), 0, 1)}`
+    case 'row':
+      return `row:${base64Url(utf8(value.value, maxKey))}`
+    case 'range': {
+      const { phase, handle, values } = value.value
+      const held = `range:${phase ?? 0}:${handle ?? ''}`
+      return phase === ActionPhase.RELEASED || phase === ActionPhase.MOVED
+        ? `${held}:${(values ?? []).map(finite).join(',')}`
+        : held
+    }
   }
 }
 
@@ -370,6 +433,11 @@ const panelTypes: Record<Kind, string> = {
   [Kind.HERO_IMAGE]: 'CitadelHeroImage',
   [Kind.INPUT]: 'Panel',
   [Kind.AVATAR]: 'CitadelAvatarImage',
+  [Kind.MENU]: 'Panel',
+  [Kind.MENU_CLOSE]: 'Button',
+  [Kind.DOCUMENT_INPUT]: 'Panel',
+  [Kind.DOCUMENT_OUTPUT]: 'Label',
+  [Kind.LIST]: 'Panel',
 }
 
 /** Control is the control an input draws, as its node names it. */
@@ -381,6 +449,7 @@ const controlTypes: Record<Control, string> = {
   slider: 'Slider',
   toggle: 'ToggleButton',
   dropdown: 'DropDown',
+  range: 'Panel',
 }
 
 /**
@@ -470,6 +539,27 @@ function findChatBox(panel: Panel): Panel | null {
   return box?.paneltype === 'CitadelChat' ? box : null
 }
 
+/**
+ * reclass moves panel from the classes had to those in want, one by one so a
+ * sheet's transitions run.
+ */
+function reclass(
+  panel: Panel,
+  had: readonly string[],
+  want: readonly string[],
+): void {
+  for (const name of new Set(had)) {
+    if (!want.includes(name)) {
+      panel.RemoveClass(name)
+    }
+  }
+  for (const name of new Set(want)) {
+    if (!had.includes(name)) {
+      panel.AddClass(name)
+    }
+  }
+}
+
 /** now returns the wall time in seconds. */
 function now(): number {
   return Date.now() / 1000
@@ -536,6 +626,11 @@ export function clockText(clock: Clock, time: number): string {
  */
 type Tip = '' | 'text' | 'item' | 'ability'
 
+/** Pending is a gathered edit waiting to be sent. */
+interface Pending {
+  readonly epoch: number | undefined
+}
+
 /**
  * Drawn is one node's panel, its parent, the properties it was made with as
  * JSON, and its style: the node's own, its hover's, the phase over both, its
@@ -550,6 +645,8 @@ type Tip = '' | 'text' | 'item' | 'ability'
  * classes.
  */
 interface Drawn {
+  menu?: Surface
+  form?: Form
   panel: Panel
   parent: Panel
   made: string
@@ -562,8 +659,14 @@ interface Drawn {
   written: Record<string, string>
   control: Control | null
   slider: Slider | undefined
+  /** range draws a range input and drives the player's hold on it. */
+  range: RangeControl | null
   value: string
-  pending: boolean
+  /**
+   * pending is a gathered edit not yet sent, with the epoch of the menu it was
+   * made in, so an edit from a closed opening of the menu is never sent.
+   */
+  pending: Pending | null
   unanswered: string[]
   over: boolean
   focused: boolean
@@ -577,16 +680,48 @@ interface Drawn {
   disabled: boolean
   layout: string | null
   loaded: boolean
+  /** bindings binds the named panels of a loaded layout, else null. */
+  bindings: LayoutBindings | null
   unloading: boolean
   data: string
   sheets: string
   nested: Panel[]
   classes: string[]
+  /** parentFlow is how the node's parent lays it out. */
+  parentFlow: Flow | undefined
+  /** timed and timedClasses are the look the mod's timelines give the node. */
+  timed: Record<string, string>
+  timedClasses: string[]
   clock: Ticking | null
   hideInChat: boolean
   /** speaking is the player name whose voice shows the node, or ''. */
   speaking: string
+  /** submits marks the button Enter in an entry of its menu presses. */
+  submits: boolean
+  /** measure is the name the node's bounds are reported by, or ''. */
+  measure: string
 }
+
+/** Box is a panel's bounds in layout units: x, y, width and height. */
+export type Box = readonly [number, number, number, number]
+
+/**
+ * Measured is where the screen lays out one mod's interface: the screen's
+ * size, the HUD's frame, and the bounds of each node the tree measures.
+ */
+export interface Measured {
+  readonly screen: readonly [number, number]
+  readonly hud: Box
+  readonly boxes: ReadonlyMap<string, Box>
+}
+
+/**
+ * hudFrameClass is the game's class for a panel that fills the box its HUD
+ * lays out in: the screen, or its middle 1920 layout units when the player
+ * keeps a wide screen's HUD there. The game's HUD sheet sizes it, so the
+ * frame follows the player's setting as it changes.
+ */
+const hudFrameClass = 'clamp_width'
 
 /**
  * keptSounds is how many of a mod's sounds the drawing can stop: a sound
@@ -629,13 +764,32 @@ function subtree(previous: ReadonlyMap<string, Drawn>, root: Drawn): Drawn[] {
   })
 }
 
+/**
+ * layoutSize returns panel's laid-out width and height in layout units, the
+ * units a mod's styles use: window pixels over the panel's UI scale.
+ */
+function layoutSize(panel: Panel): [number, number] {
+  return [
+    (panel.actuallayoutwidth ?? 0) / (panel.actualuiscale_x || 1),
+    (panel.actuallayoutheight ?? 0) / (panel.actualuiscale_y || 1),
+  ]
+}
+
 /** Drawing keeps the panels of every mod's tree under one parent. */
 export class Drawing {
   /** mods holds each mod's lifetime and drawn nodes; the root's id is empty. */
   private readonly mods = new Map<
     string,
-    { generation: bigint; nodes: Map<string, Drawn> }
+    {
+      generation: bigint
+      frame: Frame
+      followsPlacement: boolean
+      nodes: Map<string, Drawn>
+    }
   >()
+
+  /** hud is the panel that fills the HUD's frame, once a mod asks for it. */
+  private hud: Panel | null = null
 
   /** routes holds each mod's routes, the value of each by name. */
   private readonly routes = new Map<string, Map<string, string>>()
@@ -646,8 +800,17 @@ export class Drawing {
    */
   private readonly cues = new Map<
     string,
-    { generation: bigint; heard: number; playing: number[]; silenced: number }
+    { generation: bigint; heard: number; playing: number[] }
   >()
+
+  /** timelines holds each mod's timelines and the lifetime they belong to. */
+  private readonly timelines = new Map<
+    string,
+    { generation: bigint; timelines: Timelines }
+  >()
+
+  /** paused is whether the last screen found the game paused. */
+  private paused = false
 
   /** addons holds the content addon each mod's tree names, by mod. */
   private readonly addons = new Map<string, string>()
@@ -676,7 +839,30 @@ export class Drawing {
     private readonly press: Press,
     private readonly layouts?: Layouts,
     private readonly change?: Change,
-  ) {}
+    private readonly menuHost?: MenuHost,
+    window?: Window,
+  ) {
+    this.menus = new Menus(panorama, menuHost)
+    this.documents = new Documents(panorama, menuHost)
+    this.lists = new Lists(window)
+  }
+
+  private readonly menus: Menus
+  private readonly documents: Documents
+
+  /** lists keeps where each list is scrolled to. */
+  private readonly lists: Lists
+
+  /** pressed holds the row panels a press is bound to. */
+  private readonly pressed = new WeakSet<Panel>()
+
+  /** last is the screen last drawn, which a scrolled list draws again. */
+  private last: Screen | null = null
+
+  /** scoreboard takes the game's scoreboard action, including key-up. */
+  scoreboard(pressed: boolean): void {
+    this.menus.scoreboard(pressed)
+  }
 
   /** refused holds the files the drawing has logged as not loaded. */
   private readonly refused = new Set<string>()
@@ -697,6 +883,9 @@ export class Drawing {
    * sounds and layout scripts outlast the panels.
    */
   release(): void {
+    // Drop locally owned input before notifying a departing layout.
+    this.menus.close()
+    this.documents.cancel()
     this.notifyUnloading(
       [...this.mods.values()].flatMap((drawn) => [...drawn.nodes.values()]),
     )
@@ -712,6 +901,11 @@ export class Drawing {
 
   /** draw makes the panels match screen, keeping each panel whose node stays. */
   draw(screen: Screen | null): void {
+    // Keep the screen, which a scroll draws again, and the game's pause,
+    // which holds the game-clock timelines.
+    this.last = screen
+    this.paused = screen?.paused ?? false
+
     // Delete the trees of mods the screen no longer holds.
     const trees = new Map(
       (screen?.trees ?? []).map((tree) => [tree.mod ?? '', tree]),
@@ -731,6 +925,7 @@ export class Drawing {
       this.mods.delete(mod)
       this.routes.delete(mod)
       this.addons.delete(mod)
+      this.lists.drop(mod)
     }
 
     // A mod gone from the screen stops its sounds and, back, plays only the
@@ -739,6 +934,12 @@ export class Drawing {
       if (!trees.has(mod)) {
         this.silence(mod)
         this.cues.delete(mod)
+      }
+    }
+    for (const [mod, kept] of this.timelines) {
+      if (!trees.has(mod)) {
+        kept.timelines.release()
+        this.timelines.delete(mod)
       }
     }
 
@@ -758,15 +959,19 @@ export class Drawing {
       this.layouts?.unloaded()
     }
 
-    // Show the nodes that follow the chat box or a voice by what the game
-    // shows now.
+    // Bind each layout's panels now that its script has read the new data,
+    // and show the nodes that follow the chat box or a voice by what the
+    // game shows now.
     this.gated = []
     for (const { nodes } of this.mods.values()) {
       for (const each of nodes.values()) {
+        each.bindings?.settle()
         if (each.hideInChat || each.speaking) this.gated.push(each)
       }
     }
     this.follow()
+    this.menus.finish()
+    this.documents.check()
   }
 
   /**
@@ -808,12 +1013,179 @@ export class Drawing {
     })
   }
 
+  /**
+   * hudFrame returns the panel that fills the HUD's frame, making it the
+   * first time: a pass-through panel with the game's own class for it.
+   */
+  private hudFrame(): Panel {
+    // A frame the game deleted with the HUD is made again.
+    if (this.hud?.IsValid()) return this.hud
+    const hud = this.panorama.CreatePanel('Panel', this.parent, 'ModlockHud')
+    this.hud = hud
+
+    // It passes clicks through and fills the screen, until the game's clamp
+    // narrows it to the middle 16:9.
+    hud.hittest = false
+    hud.AddClass(hudFrameClass)
+    hud.style.width = '100%'
+    hud.style.height = '100%'
+    hud.style.horizontalAlign = 'center'
+    return hud
+  }
+
+  /**
+   * placement reads where the screen laid out each mod whose root follows
+   * placement, in layout units from the screen's top left. It reads nothing
+   * until the game has laid out the screen and the HUD frame, and skips a
+   * measured node until its panel is laid out; of two nodes with one name,
+   * the first drawn counts.
+   */
+  placement(): Map<string, Measured> {
+    // Nothing to read before the game sized the screen.
+    const measured = new Map<string, Measured>()
+    const screen = this.parent
+    const [width, height] = layoutSize(screen)
+    const origin = screen.GetPositionWithinWindow?.()
+    if (!(width > 0 && height > 0) || !origin) return measured
+
+    // Window pixels become layout units by the screen's own scale.
+    const scaleX = screen.actualuiscale_x || 1
+    const scaleY = screen.actualuiscale_y || 1
+    const box = (panel: Panel): Box | null => {
+      const at = panel.IsValid() ? panel.GetPositionWithinWindow?.() : null
+      if (!at) return null
+      const [w, h] = layoutSize(panel)
+      return [
+        Math.round((at.x - origin.x) / scaleX),
+        Math.round((at.y - origin.y) / scaleY),
+        Math.round(w),
+        Math.round(h),
+      ]
+    }
+
+    // The HUD's frame is made only once a mod follows placement, and read once
+    // the game has laid it out.
+    const following = [...this.mods].filter(([, each]) => each.followsPlacement)
+    if (following.length === 0) return measured
+    const hud = box(this.hudFrame())
+    if (!hud || !(hud[2] > 0)) return measured
+    for (const [mod, { nodes }] of following) {
+      const boxes = new Map<string, Box>()
+      for (const each of nodes.values()) {
+        if (!each.measure || boxes.has(each.measure)) continue
+        const at = box(each.panel)
+        if (at) boxes.set(each.measure, at)
+      }
+      measured.set(mod, {
+        screen: [Math.round(width), Math.round(height)],
+        hud,
+        boxes,
+      })
+    }
+    return measured
+  }
+
+  /**
+   * scrollLists binds the wheel and the keyboard to each list's panel and a
+   * press to each row's, once per panel, and reads the height each list
+   * shows. A list whose height changed, or that is not laid out yet, is
+   * drawn again shortly; one never laid out is waited on once.
+   */
+  private scrollLists(
+    mod: string,
+    lists: string[],
+    drawn: Map<string, Drawn>,
+  ): void {
+    let again = false
+    for (const id of lists) {
+      const panel = drawn.get(id)?.panel
+      if (!panel) continue
+      const scroll = this.lists.scroll(mod, id)
+      if (scroll.panel !== panel) {
+        scroll.panel = panel
+        const wheel = (steps: number) => {
+          const moved = this.lists.step(mod, id, steps)
+          if (moved) this.draw(this.last)
+          return moved
+        }
+        this.panorama.RegisterEventHandler?.('ScrollUp', panel, () => wheel(-1))
+        this.panorama.RegisterEventHandler?.('ScrollDown', panel, () =>
+          wheel(1),
+        )
+        this.focusList(mod, id, panel)
+      }
+      panel.hittest = true
+      this.pressRows(mod, id, scroll.slots, drawn)
+      const [, height] = layoutSize(panel)
+      if (height > 0 && height !== scroll.viewport) {
+        scroll.viewport = height
+        again = true
+      } else if (height <= 0 && !scroll.waited) {
+        scroll.waited = true
+        again = true
+      }
+    }
+    if (again && this.panorama.Schedule) {
+      this.panorama.Schedule(0, () => this.draw(this.last))
+    }
+  }
+
+  /**
+   * focusList lets a list's panel take the keyboard focus, which the game's
+   * move events step through the rows and its activate chooses the row
+   * focused.
+   */
+  private focusList(mod: string, id: string, panel: Panel): void {
+    // Step the focus a row at a time, and choose the row it rests on.
+    const move = (delta: number) => {
+      if (this.lists.move(mod, id, delta)) this.draw(this.last)
+    }
+    panel.SetAcceptsFocus?.(true)
+    panel.SetPanelEvent('onmoveup', () => move(-1))
+    panel.SetPanelEvent('onmovedown', () => move(1))
+    panel.SetPanelEvent('onactivate', () =>
+      this.chooseRow(mod, id, this.lists.scroll(mod, id).focus.key),
+    )
+  }
+
+  /**
+   * pressRows binds a press to each drawn row's panel, once per panel: the
+   * press focuses the row its panel shows then and chooses it.
+   */
+  private pressRows(
+    mod: string,
+    id: string,
+    slots: Map<string, string>,
+    drawn: Map<string, Drawn>,
+  ): void {
+    for (const slot of slots.keys()) {
+      const panel = drawn.get(slot)?.panel
+      if (!panel) continue
+      panel.hittest = true
+      if (this.pressed.has(panel)) continue
+      this.pressed.add(panel)
+      panel.SetPanelEvent('onactivate', () => {
+        const key = this.lists.focusSlot(mod, id, slot)
+        this.chooseRow(mod, id, key)
+        this.draw(this.last)
+      })
+    }
+  }
+
+  /** chooseRow tells the mod the player chose the row with key, if any. */
+  private chooseRow(mod: string, id: string, key: string): void {
+    if (key !== '') this.change?.(mod, id, { case: 'row', value: key })
+  }
+
   /** drawTree draws one mod's nodes from its root down, in its region. */
   private drawTree(mod: string, tree: Tree): void {
     // Index the mod's nodes by id.
     const nodes = new Map(
       (tree.nodes ?? []).map((node) => [node.id ?? '', node]),
     )
+
+    // Draw each list as the panels of the rows it shows.
+    const lists = this.lists.expand(mod, nodes)
 
     // Read the mod's routes; a layout that loads now starts with them all.
     const routes = new Map<string, string>()
@@ -828,9 +1200,14 @@ export class Drawing {
 
     // A clear followed by a redraw can share one sampled screen. Its new
     // generation still replaces the previous layout and its script state.
+    // A root moved to another frame hangs from another panel, so it is
+    // drawn anew as for a new lifetime.
     const old = this.mods.get(mod)
     const generation = tree.generation ?? 0n
-    if (old && old.generation !== generation) {
+    const root = nodes.get('') ?? { id: '' }
+    const frame = root.frame ?? Frame.SCREEN
+    const same = old?.generation === generation && old.frame === frame
+    if (old && !same) {
       this.notifyUnloading(old.nodes.values())
       for (const each of old.nodes.values()) {
         this.untip(each)
@@ -842,11 +1219,11 @@ export class Drawing {
     }
 
     // Reuse panels only within the same UI lifetime.
-    const previous =
-      old?.generation === generation ? old.nodes : new Map<string, Drawn>()
+    const previous = same ? old.nodes : new Map<string, Drawn>()
     const drawn = new Map<string, Drawn>()
-    const root = nodes.get('') ?? { id: '' }
-    this.drawNode(mod, root, this.parent, previous, drawn, nodes, tree.region)
+    const parent = frame === Frame.HUD ? this.hudFrame() : this.parent
+    this.drawNode(mod, root, parent, previous, drawn, nodes, tree.region)
+    this.scrollLists(mod, lists, drawn)
 
     // Hand each layout loaded before this draw the routes that changed, an
     // empty value for one the mod no longer sends.
@@ -885,8 +1262,90 @@ export class Drawing {
         this.leave(old)
       }
     }
-    this.mods.set(mod, { generation, nodes: drawn })
+    this.mods.set(mod, {
+      generation,
+      frame,
+      followsPlacement: !!root.followsPlacement,
+      nodes: drawn,
+    })
     this.cue(mod, generation, root.cues ?? [])
+    this.time(mod, generation, root.timelines ?? [])
+  }
+
+  /**
+   * time runs a mod's timelines. The first screen joins each run at its end,
+   * and a new lifetime clears the old one's looks and plays its own runs.
+   */
+  private time(
+    mod: string,
+    generation: bigint,
+    timelines: readonly Timeline[],
+  ): void {
+    let kept = this.timelines.get(mod)
+    if (kept?.generation !== generation) {
+      kept?.timelines.release()
+      kept = {
+        generation,
+        timelines: new Timelines(
+          {
+            schedule: (seconds, callback) =>
+              this.panorama.Schedule?.(seconds, callback),
+            now,
+            look: (measure) => this.retime(mod, measure),
+            play: (sound, seconds) => {
+              const memory = this.cues.get(mod)
+              if (memory) {
+                this.play(memory, { number: 0, sound, seconds })
+              }
+            },
+          },
+          kept === undefined,
+        ),
+      }
+      this.timelines.set(mod, kept)
+    }
+    kept.timelines.pause(this.paused)
+    kept.timelines.draw(timelines)
+  }
+
+  /**
+   * timedOf returns the look the mod's timelines give the nodes of measure
+   * over a node's style, keeping, as a hover does, only the properties the
+   * panel can lift again.
+   */
+  private timedOf(
+    mod: string,
+    measure: string,
+    style: Record<string, string>,
+    parentFlow: Flow | undefined,
+  ): { style: Record<string, string>; classes: string[] } {
+    const look =
+      measure === '' ? null : this.timelines.get(mod)?.timelines.look(measure)
+    return {
+      style: layerOf(look?.style, style, parentFlow),
+      classes: (look?.classes ?? []).filter(isClassName),
+    }
+  }
+
+  /**
+   * retime paints the look the mod's timelines now give the nodes of
+   * measure, a scan of at most a tree's nodes for each step that changes one.
+   */
+  private retime(mod: string, measure: string): void {
+    for (const drawn of this.mods.get(mod)?.nodes.values() ?? []) {
+      if (drawn.measure !== measure || !drawn.panel.IsValid()) {
+        continue
+      }
+      const timed = this.timedOf(mod, measure, drawn.style, drawn.parentFlow)
+      reclass(
+        drawn.panel,
+        [...drawn.classes, ...drawn.timedClasses],
+        [...drawn.classes, ...timed.classes],
+      )
+      drawn.timed = timed.style
+      drawn.timedClasses = timed.classes
+      this.paint(drawn)
+    }
   }
 
   /**
@@ -904,7 +1363,6 @@ export class Drawing {
         generation,
         heard: newest,
         playing: [],
-        silenced: 0,
       })
       return
     }
@@ -914,24 +1372,13 @@ export class Drawing {
       memory.heard = 0
     }
 
-    // Play the cues not yet heard, oldest first, each after its delay. A
-    // delayed cue plays only if its mod's sounds were not silenced meanwhile.
+    // Play the cues not yet heard, oldest first.
     const fresh = cues
       .filter((each) => (each.number ?? 0) > memory.heard)
       .sort((a, b) => (a.number ?? 0) - (b.number ?? 0))
     memory.heard = Math.max(memory.heard, newest)
     for (const each of fresh) {
-      const delay = clamp(each.delay ?? 0, 0, 60)
-      if (delay === 0 || !this.panorama.Schedule) {
-        this.play(memory, each)
-        continue
-      }
-      const silenced = memory.silenced
-      this.panorama.Schedule(delay, () => {
-        if (memory.silenced === silenced && this.cues.get(mod) === memory) {
-          this.play(memory, each)
-        }
-      })
+      this.play(memory, each)
     }
   }
 
@@ -956,7 +1403,7 @@ export class Drawing {
     }
   }
 
-  /** silence stops the sounds a mod's cues lately started and those waiting. */
+  /** silence stops the sounds a mod's cues and timelines lately started. */
   private silence(mod: string): void {
     // Find the mod's cues; a mod that never played one has nothing to stop.
     const memory = this.cues.get(mod)
@@ -964,12 +1411,11 @@ export class Drawing {
       return
     }
 
-    // Stop what plays, and outdate the cues still waiting to play.
+    // Stop what plays.
     for (const playing of memory.playing) {
       this.panorama.StopSound?.(playing)
     }
     memory.playing = []
-    memory.silenced++
   }
 
   /**
@@ -1042,6 +1488,7 @@ export class Drawing {
       ...drawn.style,
       ...(drawn.over ? drawn.hover : {}),
       ...(drawn.focused ? entryFocused : {}),
+      ...drawn.timed,
       ...drawn.phase,
     }
     for (const name of Object.keys(drawn.written)) {
@@ -1088,7 +1535,10 @@ export class Drawing {
   /** focus draws or lifts an entry's focus ring as it takes or loses the keyboard. */
   private focus(mod: string, id: string, panel: Panel, focused: boolean): void {
     const drawn = this.current(mod, id, panel)
-    if (drawn && drawn.focused !== focused) {
+    if (!drawn) return
+    // An entry that lets the keyboard go commits what it shows.
+    if (!focused) this.commit(mod, id, drawn)
+    if (drawn.focused !== focused) {
       drawn.focused = focused
       this.paint(drawn)
     }
@@ -1188,7 +1638,13 @@ export class Drawing {
   private edit(mod: string, id: string, panel: Panel): void {
     // Skip the drawing's own writes and an input that takes no changes.
     const drawn = this.current(mod, id, panel)
-    if (this.writing || !drawn || drawn.disabled || !this.change) {
+    if (
+      this.writing ||
+      !drawn ||
+      drawn.disabled ||
+      !this.change ||
+      (drawn.menu && !this.menus.accepts(drawn.menu))
+    ) {
       return
     }
 
@@ -1197,19 +1653,38 @@ export class Drawing {
     if (!gathers || !this.panorama.Schedule) {
       this.send(mod, id, drawn)
     } else if (!drawn.pending) {
-      drawn.pending = true
+      drawn.pending = { epoch: drawn.menu?.epoch }
       this.panorama.Schedule(0.1, () => {
         const later = this.current(mod, id, panel)
-        if (later?.pending) {
-          later.pending = false
-          this.send(mod, id, later)
-        }
+        if (later) this.commit(mod, id, later)
       })
+    }
+  }
+
+  /**
+   * commit sends drawn's gathered edit now, unless the menu it was made in
+   * has closed since.
+   */
+  private commit(mod: string, id: string, drawn: Drawn): void {
+    const pending = drawn.pending
+    if (!pending) return
+    drawn.pending = null
+    if (pending.epoch === drawn.menu?.epoch) this.send(mod, id, drawn)
+  }
+
+  /**
+   * flush commits every gathered edit of mod's interface, so a press that
+   * follows reaches the mod after the values the player sees.
+   */
+  private flush(mod: string): void {
+    for (const [id, drawn] of this.mods.get(mod)?.nodes ?? []) {
+      this.commit(mod, id, drawn)
     }
   }
 
   /** send sends an input's value as its panel holds it, playing its sound. */
   private send(mod: string, id: string, drawn: Drawn): void {
+    if (drawn.menu && !this.menus.accepts(drawn.menu)) return
     const value = this.attempt('read an input', () =>
       readInput(drawn.control, drawn.panel, drawn.slider),
     )
@@ -1258,7 +1733,10 @@ export class Drawing {
           showPlaceholder(panel)
           break
         case 'slider':
-          panel.value = sliderFraction(node.input.value)
+          panel.value = trackFraction(
+            node.input.value,
+            node.input.value.value ?? 0,
+          )
           break
         case 'toggle':
           panel.checked = !!node.input.value.on
@@ -1279,6 +1757,7 @@ export class Drawing {
           showPlaceholder(panel)
           edited()
         })
+        panel.SetPanelEvent('oninputsubmit', () => this.submit(mod, id, panel))
         panel.SetPanelEvent('onfocus', () => this.focus(mod, id, panel, true))
         panel.SetPanelEvent('onblur', () => this.focus(mod, id, panel, false))
         break
@@ -1313,18 +1792,53 @@ export class Drawing {
     }
   }
 
+  /**
+   * rangeControl builds a range input's control on its new panel. It reports
+   * each hold while the drawing still shows the control on that panel, and
+   * the player's input is its while no stock overlay holds it and its menu,
+   * if any, is open.
+   */
+  private rangeControl(
+    mod: string,
+    id: string,
+    panel: Panel,
+    range: Range,
+    disabled: boolean,
+    surface: Surface | undefined,
+  ): RangeControl {
+    const control: RangeControl = new RangeControl(
+      this.panorama,
+      panel,
+      range,
+      disabled,
+      {
+        send: (event) =>
+          this.change?.(mod, id, { case: 'range', value: event }),
+        live: () => this.current(mod, id, panel)?.range === control,
+        open: () =>
+          !this.menuHost?.stock() && (!surface || this.menus.accepts(surface)),
+      },
+    )
+    return control
+  }
+
   /** wheel sends a scoped step with the pointer anchor, without seeking. */
   private wheel(mod: string, id: string, panel: Panel, delta: number): boolean {
     // A removed, disabled or opted-out slider leaves the event unhandled.
     const drawn = this.current(mod, id, panel)
-    if (!drawn?.slider?.wheel || drawn.disabled || !this.change) {
+    if (
+      !drawn?.slider?.wheel ||
+      drawn.disabled ||
+      !this.change ||
+      (drawn.menu && !this.menus.accepts(drawn.menu))
+    ) {
       return false
     }
 
-    // Both positions are window pixels; the width includes the UI scale.
+    // The pointer, the origin and the width are all window pixels.
     const mouse = this.panorama.MousePosition?.()
     const origin = panel.GetPositionWithinWindow?.()
-    const width = (panel.actuallayoutwidth ?? 0) * (panel.actualuiscale_x ?? 1)
+    const width = panel.actuallayoutwidth ?? 0
     if (!mouse || !origin || !(width > 0) || !Number.isFinite(mouse.x)) {
       return false
     }
@@ -1344,19 +1858,30 @@ export class Drawing {
    */
   private labelText(panel: Panel, node: Node, clock: Ticking | null): string {
     // A label without a token, or a host without the game's text, shows the
-    // label's own text.
+    // label's own text; a clock fills the token's place or stands in for it.
     const time = clock ? clockText(clock.clock, clockTime(clock, now())) : null
     const token = node.token ?? ''
-    if (!/^#[\w.-]{1,127}$/.test(token) || !this.panorama.Localize) {
-      return time ?? (node.text || token)
-    }
+    const variables =
+      time === null ? { ...node.variables } : { ...node.variables, clock: time }
+    return (
+      this.localize(panel, token, variables) ?? time ?? (node.text || token)
+    )
+  }
 
+  /**
+   * localize returns token in the player's language with its places filled
+   * from variables, or null when token is not one or the host has no text.
+   */
+  private localize(
+    panel: Panel,
+    token: string,
+    variables: Record<string, string>,
+  ): string | null {
     // Fill the token's places, then look it up.
-    const variables = Object.entries(node.variables ?? {})
-    if (time !== null) {
-      variables.push(['clock', time])
+    if (!/^#[\w.-]{1,127}$/.test(token) || !this.panorama.Localize) {
+      return null
     }
-    for (const [name, value] of variables) {
+    for (const [name, value] of Object.entries(variables)) {
       this.attempt('fill a token', () => panel.SetDialogVariable(name, value))
     }
     return this.panorama.Localize(token, panel)
@@ -1408,16 +1933,68 @@ export class Drawing {
     return addon && isAddonName(addon) ? path.split(addonPlace).join(addon) : ''
   }
 
+  /** submit presses the button marked to submit when Enter ends an entry. */
+  private submit(mod: string, id: string, panel: Panel): void {
+    // Only a button that shares the entry's menu can take its Enter.
+    const entry = this.current(mod, id, panel)
+    if (!entry) return
+    for (const [button, drawn] of this.mods.get(mod)?.nodes ?? []) {
+      if (drawn.submits && drawn.menu === entry.menu) {
+        this.activate(mod, button, drawn.panel)
+        return
+      }
+    }
+  }
+
   /** activate presses a button that is not disabled, playing its sound. */
-  private activate(mod: string, id: string): void {
-    const drawn = this.mods.get(mod)?.nodes.get(id)
-    if (drawn?.disabled) {
+  private activate(mod: string, id: string, panel: Panel): void {
+    // A press counts only on a live, enabled button in an open menu.
+    const drawn = this.current(mod, id, panel)
+    if (
+      !drawn ||
+      drawn.disabled ||
+      (drawn.menu && !this.menus.accepts(drawn.menu))
+    ) {
       return
     }
     if (drawn?.sound) {
       this.panorama.PlaySound?.(drawn.sound)
     }
+
+    // Edits the player typed reach the mod before the press that follows them.
+    this.flush(mod)
     this.press(mod, id)
+  }
+
+  /**
+   * bindLayout binds the named panels of the layout loaded in panel. A bound
+   * press counts only while the drawing shows that panel in an open menu,
+   * after the edits the player made before it.
+   */
+  private bindLayout(
+    mod: string,
+    id: string,
+    panel: Panel,
+    path: string,
+  ): LayoutBindings {
+    return new LayoutBindings(
+      this.panorama,
+      panel,
+      `${mod} ${path}`,
+      {
+        text: (bound, token, variables) =>
+          this.localize(bound, token, variables),
+        style: (style) => styleOf(style, false, undefined),
+        image: (image) => this.imagePath(mod, image),
+        attempt: (what, fn) => this.attempt(what, fn),
+      },
+      (name) => {
+        const drawn = this.current(mod, id, panel)
+        if (!drawn || (drawn.menu && !this.menus.accepts(drawn.menu))) return
+        this.flush(mod)
+        this.press(mod, id, name)
+      },
+    )
   }
 
   /**
@@ -1433,6 +2010,7 @@ export class Drawing {
     nodes: Map<string, Node>,
     region?: Region,
     parentFlow?: Flow,
+    surface?: Surface,
   ): Panel {
     // Resolve the node's id, kind, and the URL and data of its layout.
     const id = node.id ?? ''
@@ -1462,16 +2040,31 @@ export class Drawing {
     // options, which a dropdown also makes its panel with.
     const control = kind === Kind.INPUT ? (node.input?.case ?? null) : null
     const type = control ? controlTypes[control] : (panelTypes[kind] ?? 'Panel')
-    const properties = madeWith(kind, node)
+    const properties = focusable(kind, node, madeWith(kind, node))
     const made = JSON.stringify([
+      kind,
       properties,
+      node.documentInput?.placeholder,
       node.input?.case === 'dropdown' ? node.input.value.options : null,
+      node.input?.case === 'range' ? rangeHandles(node.input.value) : null,
     ])
 
     // Resolve its style and the styles laid over it, with the transition
     // that eases between them.
-    const style = {
+    const style: Record<string, string> = {
       ...(control === 'textEntry' ? entryLook : {}),
+      ...(control === 'range' ? rangeLook : {}),
+      ...(kind === Kind.DOCUMENT_INPUT
+        ? { width: '360px', height: 'fit-children', flowChildren: 'down' }
+        : {}),
+      ...(kind === Kind.DOCUMENT_OUTPUT
+        ? {
+            ...entryLook,
+            height: '130px',
+            whiteSpace: 'normal',
+            overflow: 'squish scroll',
+          }
+        : {}),
       ...(control === 'textEntry' && node.disabled ? entryDisabled : {}),
       ...styleOf(node.style, id === '', parentFlow),
       ...(region ? placed(region) : {}),
@@ -1495,7 +2088,13 @@ export class Drawing {
     // style over it while the pointer stays on it.
     const old = previous.get(id)
     const over = old?.over ?? false
-    const target = { ...style, ...(over ? hover : {}), ...old?.phase }
+    const timed = this.timedOf(mod, node.measure ?? '', style, parentFlow)
+    const target = {
+      ...style,
+      ...(over ? hover : {}),
+      ...timed.style,
+      ...old?.phase,
+    }
 
     // Reuse the panel when its type, parent, properties and layout stay and
     // each property it holds that the new style drops has a resting value to
@@ -1526,7 +2125,14 @@ export class Drawing {
       loaded = false
       given = ''
       if (kind === Kind.BUTTON) {
-        panel.SetPanelEvent('onactivate', () => this.activate(mod, id))
+        const button = panel
+        panel.SetPanelEvent('onactivate', () => this.activate(mod, id, button))
+      } else if (kind === Kind.MENU_CLOSE) {
+        const button = panel
+        panel.SetPanelEvent('onactivate', () => {
+          const menu = this.current(mod, id, button)?.menu
+          if (menu) this.menus.cancel(menu)
+        })
       }
       if (control) {
         this.listen(mod, id, panel, node)
@@ -1555,6 +2161,16 @@ export class Drawing {
       this.changed = true
     }
 
+    // A loaded layout binds its named panels, finding them again in a new
+    // panel.
+    const bindings =
+      !layout || !loaded
+        ? null
+        : old?.panel === panel && old.bindings
+          ? old.bindings
+          : this.bindLayout(mod, id, panel, path)
+    bindings?.draw(node.bindings ?? [])
+
     // A new root loads its sheets; the panels nested for later sheets pass
     // the pointer through and lay the root's children out as the root does.
     const fresh = old?.panel !== panel
@@ -1565,19 +2181,13 @@ export class Drawing {
       }
     }
 
-    // Add the node's new classes and remove the ones it dropped.
+    // Add the node's new classes and its timelines', and remove the ones
+    // both dropped.
     const classes = [...new Set(node.classes ?? [])].filter(isClassName)
-    const had = fresh ? [] : old.classes
-    for (const name of had) {
-      if (!classes.includes(name)) {
-        panel.RemoveClass(name)
-      }
-    }
-    for (const name of classes) {
-      if (!had.includes(name)) {
-        panel.AddClass(name)
-      }
-    }
+    reclass(panel, fresh ? [] : [...old.classes, ...old.timedClasses], [
+      ...classes,
+      ...timed.classes,
+    ])
 
     // A kept panel keeps its phase while its cycle stays, and its pending
     // edit; a new one starts from its enter style.
@@ -1589,6 +2199,7 @@ export class Drawing {
           : {}
     const value = control ? JSON.stringify(node.input?.value) : ''
     const each: Drawn = {
+      menu: surface,
       panel,
       parent,
       made,
@@ -1604,8 +2215,9 @@ export class Drawing {
       control,
       slider:
         node.input?.case === 'slider' ? { ...node.input.value } : undefined,
+      range: null,
       value,
-      pending: !fresh && old.pending,
+      pending: fresh ? null : old.pending,
       unanswered: fresh ? [] : old.unanswered,
       over,
       focused: !fresh && old.focused,
@@ -1618,19 +2230,25 @@ export class Drawing {
       hoverSound: soundOf(node.hoverSound),
       disabled:
         (kind === Kind.BUTTON || kind === Kind.INPUT) && !!node.disabled,
+      submits: kind === Kind.BUTTON && !!node.submits,
       layout,
       loaded,
+      bindings,
       unloading: false,
       data,
       sheets: sheeted,
       nested,
       classes,
+      timed: timed.style,
+      timedClasses: timed.classes,
+      parentFlow,
       clock:
         kind === Kind.LABEL && node.clock
           ? windClock(node, fresh ? null : old.clock)
           : null,
       hideInChat: !!node.hideInChat,
       speaking: node.speaking ?? '',
+      measure: node.measure ?? '',
     }
     drawn.set(id, each)
 
@@ -1644,6 +2262,8 @@ export class Drawing {
     if (!layout) {
       panel.hittest =
         kind === Kind.BUTTON ||
+        kind === Kind.MENU_CLOSE ||
+        kind === Kind.DOCUMENT_OUTPUT ||
         kind === Kind.INPUT ||
         Object.keys(hover).length !== 0 ||
         !!each.tooltip ||
@@ -1654,14 +2274,42 @@ export class Drawing {
     }
     if (kind === Kind.BUTTON || kind === Kind.INPUT) {
       panel.enabled = !each.disabled
+      if (node.initialFocus && surface) surface.initial = panel
     }
     if (kind === Kind.LABEL) {
       panel.text = this.labelText(panel, node, each.clock)
       if (each.clock && clockRunning(each.clock, now())) {
         this.tick()
       }
+    } else if (kind === Kind.DOCUMENT_INPUT && node.documentInput) {
+      each.form = this.documents.form(
+        panel,
+        mod,
+        id,
+        node.documentInput,
+        !!node.disabled,
+        fresh ? undefined : old.form,
+        (form) =>
+          this.current(mod, id, panel)?.form === form &&
+          (!surface || this.menus.accepts(surface)),
+      )
+    } else if (kind === Kind.DOCUMENT_OUTPUT) {
+      if (panel.text !== (node.documentText ?? ''))
+        panel.text = node.documentText ?? ''
     } else if (kind === Kind.IMAGE) {
       panel.SetImage(this.imagePath(mod, node.image ?? ''))
+    } else if (node.input?.case === 'range') {
+      each.range = fresh || !old.range ? null : old.range
+      if (each.range) each.range.draw(node.input.value, each.disabled)
+      else
+        each.range = this.rangeControl(
+          mod,
+          id,
+          panel,
+          node.input.value,
+          each.disabled,
+          surface,
+        )
     } else if (control && (fresh || old.value !== value)) {
       this.answer(each, node, old)
     }
@@ -1703,9 +2351,24 @@ export class Drawing {
     // Draw each child once, in order; a child seen before would make a cycle.
     // A layout's panels come from its file, not from the tree, and a root's
     // children hang from the panel of its last sheet.
-    const holder = nested[nested.length - 1] ?? panel
+    const menu =
+      kind === Kind.MENU && node.menu && !surface
+        ? this.menus.mount(
+            mod,
+            id,
+            panel,
+            node.menu,
+            style.flowChildren ?? 'none',
+          )
+        : undefined
+    if (menu) menu.dismiss = () => this.documents.dismiss(menu.content)
+    const holder = menu?.content ?? nested[nested.length - 1] ?? panel
     let last: Panel | undefined
-    for (const child of kind === Kind.LAYOUT ? [] : (node.children ?? [])) {
+    for (const child of kind === Kind.LAYOUT ||
+    kind === Kind.DOCUMENT_INPUT ||
+    kind === Kind.DOCUMENT_OUTPUT
+      ? []
+      : (node.children ?? [])) {
       const childNode = nodes.get(child)
       if (!childNode || drawn.has(child) || child === '') {
         continue
@@ -1719,6 +2382,7 @@ export class Drawing {
         nodes,
         undefined,
         node.style?.flow,
+        menu ?? surface,
       )
       if (last) {
         holder.MoveChildAfter(childPanel, last)
@@ -2206,11 +2870,27 @@ function madeWith(kind: Kind, node: Node): Record<string, string> | undefined {
     case Kind.AVATAR:
       // A Steam account's id is the low 32 bits of its Steam id.
       return { accountid: String((node.steamId ?? 0n) & 0xffffffffn) }
+    case Kind.DOCUMENT_OUTPUT:
+      return { allowtextselection: 'true', html: 'false' }
     case Kind.INPUT:
       return controlMadeWith(node)
     default:
       return kind === Kind.IMAGE && scaling ? { scaling } : undefined
   }
+}
+
+/**
+ * focusable adds a control's place in the navigation order to the
+ * properties its panel is made with, since the game reads it only then.
+ */
+function focusable(
+  kind: Kind,
+  node: Node,
+  made: Record<string, string> | undefined,
+): Record<string, string> | undefined {
+  const control = kind === Kind.BUTTON || kind === Kind.INPUT
+  if (!control || !node.focusOrder) return made
+  return { ...made, acceptsfocus: 'true', tabindex: String(node.focusOrder) }
 }
 
 /**
@@ -2234,7 +2914,7 @@ function controlMadeWith(node: Node): Record<string, string> | undefined {
       // Native sliders keep a normalized value. Convert both directions at
       // the renderer boundary rather than relying on creation attributes.
       const slider = node.input.value
-      const [min, max] = sliderRange(slider)
+      const [min, max] = trackRange(slider)
       return {
         class: 'HorizontalSlider',
         direction: 'horizontal',
@@ -2286,7 +2966,7 @@ function readInput(
     case 'slider':
       return {
         case: 'number',
-        value: Math.fround(sliderValue(panel.value, slider ?? {})),
+        value: Math.fround(trackValue(slider ?? {}, panel.value)),
       }
     case 'toggle':
       return { case: 'on', value: panel.checked }
@@ -2300,29 +2980,6 @@ function readInput(
     default:
       return undefined
   }
-}
-
-/** sliderRange returns the mod's finite range, or the default 0 to 1. */
-function sliderRange(slider: Slider): [number, number] {
-  const min = finite(slider.min)
-  const max = finite(slider.max)
-  return max > min ? [min, max] : [0, 1]
-}
-
-/** sliderFraction maps the mod's value to the native slider's 0 to 1 range. */
-function sliderFraction(slider: Slider): number {
-  const [min, max] = sliderRange(slider)
-  return clamp((finite(slider.value) - min) / (max - min), 0, 1)
-}
-
-/** sliderValue maps native position to the mod's range and step. */
-function sliderValue(fraction: number, slider: Slider): number {
-  const [min, max] = sliderRange(slider)
-  const value = min + clamp(finite(fraction), 0, 1) * (max - min)
-  const step = finite(slider.step)
-  return step > 0
-    ? clamp(min + Math.round((value - min) / step) * step, min, max)
-    : value
 }
 
 /** soundOf returns a sound event's name, or nothing for a name the game cannot hold. */
@@ -2449,14 +3106,4 @@ function edges(value: Edges | undefined): string | null {
 /** color writes 0xRRGGBBAA as rgba(). */
 function color(value: number): string {
   return `rgba(${(value >>> 24) & 255}, ${(value >>> 16) & 255}, ${(value >>> 8) & 255}, ${((value & 255) / 255).toFixed(3)})`
-}
-
-/** clamp keeps value within [low, high]. */
-function clamp(value: number, low: number, high: number): number {
-  return Math.min(high, Math.max(low, finite(value)))
-}
-
-/** finite returns value, or zero when it is unset or not a finite number. */
-function finite(value: number | undefined): number {
-  return value !== undefined && Number.isFinite(value) ? value : 0
 }

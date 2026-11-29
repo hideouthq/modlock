@@ -527,6 +527,63 @@ local CameraParam: { [any]: any } = {
 	horizontalOffset = 4,
 }
 
+-- GameAction is one of the game's own bound actions a mod may follow.
+export type GameAction = "scoreboard" | "extraInfo"
+local GameAction: { [any]: any } = {
+	[1] = "scoreboard",
+	scoreboard = 1,
+	[2] = "extraInfo",
+	extraInfo = 2,
+}
+
+-- ActionPhase is where a press stands: of a game action, or of a range's
+-- handle.
+export type ActionPhase = "pressed" | "released" | "cancelled" | "moved"
+local ActionPhase: { [any]: any } = {
+	[1] = "pressed",
+	pressed = 1,
+	[2] = "released",
+	released = 2,
+	[3] = "cancelled",
+	cancelled = 3,
+	[4] = "moved",
+	moved = 4,
+}
+
+-- Overlay names the stock interface that holds the player's input. When
+-- several are open, the renderer names the first of chat, the shop, the
+-- build editor, the item draft, a popup and the escape menu.
+export type Overlay = "none" | "chat" | "shop" | "builds" | "itemDraft" | "popup" | "escapeMenu"
+local Overlay: { [any]: any } = {
+	[0] = "none",
+	none = 0,
+	[1] = "chat",
+	chat = 1,
+	[2] = "shop",
+	shop = 2,
+	[3] = "builds",
+	builds = 3,
+	[4] = "itemDraft",
+	itemDraft = 4,
+	[5] = "popup",
+	popup = 5,
+	[6] = "escapeMenu",
+	escapeMenu = 6,
+}
+
+-- DocumentFailure says why a document input's submission did not arrive.
+export type DocumentFailure = "tooLarge" | "expired" | "cancelled" | "malformed"
+local DocumentFailure: { [any]: any } = {
+	[1] = "tooLarge",
+	tooLarge = 1,
+	[2] = "expired",
+	expired = 2,
+	[3] = "cancelled",
+	cancelled = 3,
+	[4] = "malformed",
+	malformed = 4,
+}
+
 -- PingKind is how a player pinged.
 export type PingKind = "map" | "wheel" | "quickResponse" | "ability"
 local PingKind: { [any]: any } = {
@@ -952,6 +1009,24 @@ export type ScreenTiming = {
 	hold: number?,
 	-- fadeOut is the time the effect takes to end.
 	fadeOut: number?,
+}
+
+-- CueRule keeps one particle or sound the server starts from chosen players.
+-- The event that caused the cue still resolves; only who sees or hears it
+-- changes. A cue a player's own client predicts, such as their own parry,
+-- never comes from the server, so no rule reaches it.
+export type CueRule = {
+	-- sound is a game sound event's name, such as player.melee.parry.shared.
+	-- A rule names a sound or a particle, never both.
+	sound: string?,
+	-- particleId is a particle system's 64-bit resource name, as the game sends
+	-- it in a particle create.
+	particleId: string?,
+	-- source is the handle of the entity the cue plays on; unset matches any.
+	source: number?,
+	-- viewers are the player slots that do not get the cue; empty means every
+	-- player.
+	viewers: { number }?,
 }
 
 -- FieldValue is one field's value. The host accepts any numeric case for a
@@ -1803,12 +1878,44 @@ export type BotOptions = {
 	position: Vector?,
 }
 
+-- UiWindowEvent is the run of a list's rows a player's renderer asks for:
+-- those near the list's visible box, which it draws as the player scrolls.
+-- The mod answers by drawing the list with that window's rows. A list the
+-- renderer has not asked about yet shows its first 50 rows.
+export type UiWindowEvent = {
+	-- player is the player whose screen this is.
+	player: Player,
+	-- node is the list node's id.
+	node: string,
+	-- first is the place of the first row, and count the number of rows, at
+	-- most 256.
+	first: number,
+	count: number,
+	-- focus is the key of the row that has the focus, or empty for none.
+	focus: string,
+}
+
 -- Wheel reports one wheel step over a slider, anchored to its pointer position.
 export type Wheel = {
 	-- delta is 1 for up and -1 for down. It never changes the slider's value.
 	delta: number,
 	-- fraction is the pointer's horizontal position, bounded from 0 to 1.
 	fraction: number,
+}
+
+-- RangeEvent reports the player's hold on one handle of a range.
+export type RangeEvent = {
+	-- phase is PRESSED as the player takes the handle, MOVED as it goes,
+	-- RELEASED as they let go, and CANCELLED when a stock overlay or the
+	-- menu's closing ended the hold, which puts the handles back where they
+	-- were, so a mod showing the moves shows its own values again.
+	phase: ActionPhase?,
+	-- handle is the name of the handle the player holds.
+	handle: string,
+	-- values are every handle's value in order, on a move or a release: the
+	-- host clamps each to the range and its step, and refuses values out of
+	-- order.
+	values: { number },
 }
 
 -- UiPressEvent reports a press on a button in a player's interface, or a
@@ -1835,7 +1942,88 @@ export type UiInputEvent = {
 	-- node is the id of the input.
 	node: string,
 	-- value is the input's new value, in the kind its control holds.
-	value: (string | number | boolean | Wheel)?,
+	value: (string | number | boolean | Wheel | RangeEvent)?,
+}
+
+-- UiDocumentEvent ends one submission from a player's document input: the
+-- whole document, or why it did not arrive.
+export type UiDocumentEvent = {
+	-- player is the player who submitted.
+	player: Player,
+	-- node is the id of the document input.
+	node: string,
+	-- result is the submission's outcome.
+	result: (DocumentDelivered | DocumentFailed)?,
+}
+
+-- DocumentDelivered is a submission that arrived whole.
+export type DocumentDelivered = {
+	-- text is the document the player submitted, at most 262,144 UTF-8 bytes.
+	text: string,
+}
+
+-- DocumentFailed is a submission that ended without its document.
+export type DocumentFailed = {
+	-- reason says why it ended.
+	reason: DocumentFailure?,
+}
+
+-- UiActionEvent reports one phase of a game action the mod's root follows.
+-- Each press reaches the mod once as pressed, then once as released or
+-- cancelled.
+export type UiActionEvent = {
+	-- player is the player who pressed.
+	player: Player,
+	-- action is the game action.
+	action: GameAction?,
+	-- phase is where the press stands.
+	phase: ActionPhase?,
+}
+
+-- UiOverlayEvent reports the stock overlay that now holds a player's input,
+-- to a mod whose root follows overlays.
+export type UiOverlayEvent = {
+	-- player is the player whose input moved.
+	player: Player,
+	-- overlay is the overlay that holds it, or OVERLAY_NONE.
+	overlay: Overlay?,
+}
+
+-- Bounds is a box on a player's screen in layout units, the units of a
+-- style's pixels, measured from the screen's top left corner. The screen is
+-- 1080 layout units tall at every resolution.
+export type Bounds = {
+	-- x is the box's left edge.
+	x: number,
+	-- y is the box's top edge.
+	y: number,
+	-- width is the box's width.
+	width: number,
+	-- height is the box's height.
+	height: number,
+}
+
+-- UiPlacementEvent reports where a player's screen places a mod's
+-- interface, to a mod whose root follows placement. Each event holds the
+-- whole placement.
+export type UiPlacementEvent = {
+	-- player is the player whose screen this is.
+	player: Player,
+	-- screen is the whole screen, at the origin.
+	screen: Bounds,
+	-- hud is the frame the game lays its own HUD out in.
+	hud: Bounds,
+	-- measured holds the bounds of each node the tree names with measure,
+	-- once the renderer has laid it out, in the order of their names.
+	measured: { Measured },
+}
+
+-- Measured is the bounds of the node a tree names with measure.
+export type Measured = {
+	-- name is the node's measure.
+	name: string,
+	-- bounds is where the screen laid the node out.
+	bounds: Bounds,
 }
 
 -- StartEvent describes the server the mod starts in.
@@ -1905,6 +2093,11 @@ export type FrameEvent = {
 	-- controllers holds each watched player's controllers in every frame, with
 	-- the presses and releases since the mod's previous frame.
 	controllers: { PlayerControllers },
+	-- budgetMicroseconds is the time this frame may take, counted from when the
+	-- mod receives it, or zero when the host gives the mod no budget. A mod's
+	-- library resumes its tasks until the budget runs out and leaves the rest
+	-- for the next frame.
+	budgetMicroseconds: number,
 }
 
 -- CommandEvent carries one command line from a player: a chat line that
@@ -2935,6 +3128,16 @@ local Kind: { [any]: any } = {
 	input = 7,
 	[8] = "avatar",
 	avatar = 8,
+	[9] = "menu",
+	menu = 9,
+	[10] = "menuClose",
+	menuClose = 10,
+	[11] = "documentInput",
+	documentInput = 11,
+	[12] = "documentOutput",
+	documentOutput = 12,
+	[13] = "list",
+	list = 13,
 }
 
 -- Flow holds the wire names of the interface enum Flow.
@@ -3087,6 +3290,36 @@ local HudPart: { [any]: any } = {
 	inventory = 14,
 	[15] = "crosshair",
 	crosshair = 15,
+	[16] = "castFailed",
+	castFailed = 16,
+	[17] = "eventIndicators",
+	eventIndicators = 17,
+	[18] = "statusIndicators",
+	statusIndicators = 18,
+	[19] = "killFeed",
+	killFeed = 19,
+	[20] = "objectives",
+	objectives = 20,
+	[21] = "hints",
+	hints = 21,
+	[22] = "offscreenAttackers",
+	offscreenAttackers = 22,
+	[23] = "damagedTarget",
+	damagedTarget = 23,
+	[24] = "damageReport",
+	damageReport = 24,
+	[25] = "testingTools",
+	testingTools = 25,
+	[26] = "playtestNotice",
+	playtestNotice = 26,
+	[27] = "shopPrompt",
+	shopPrompt = 27,
+	[28] = "unitMarkers",
+	unitMarkers = 28,
+	[29] = "flexSlotNotice",
+	flexSlotNotice = 29,
+	[30] = "abilityReminders",
+	abilityReminders = 30,
 }
 
 -- Scaling holds the wire names of the interface enum Scaling.
@@ -3123,6 +3356,14 @@ local HeroLook: { [any]: any } = {
 	minimap = 5,
 }
 
+-- TimelineClock holds the wire names of the interface enum TimelineClock.
+local TimelineClock: { [any]: any } = {
+	[0] = "wall",
+	wall = 0,
+	[1] = "game",
+	game = 1,
+}
+
 -- ClockFormat holds the wire names of the interface enum ClockFormat.
 local ClockFormat: { [any]: any } = {
 	[0] = "minutes",
@@ -3131,6 +3372,24 @@ local ClockFormat: { [any]: any } = {
 	seconds = 1,
 	[2] = "tenths",
 	tenths = 2,
+}
+
+-- MenuMode holds the wire names of the interface enum MenuMode.
+local MenuMode: { [any]: any } = {
+	[0] = "manual",
+	manual = 0,
+	[1] = "toggle",
+	toggle = 1,
+	[2] = "hold",
+	hold = 2,
+}
+
+-- Frame holds the wire names of the interface enum Frame.
+local Frame: { [any]: any } = {
+	[0] = "screen",
+	screen = 0,
+	[1] = "hud",
+	hud = 1,
 }
 
 -- Window holds the wire names of the service enum Window.
@@ -3446,6 +3705,15 @@ schema.ClearScreenEffectRequest = {
 }
 schema.SilenceVoiceRequest = {
 	{ number = 1, name = "concepts", kind = "string", repeated = true },
+}
+schema.CueRule = {
+	{ number = 1, name = "sound", kind = "string", optional = true },
+	{ number = 2, name = "particleId", kind = "fixed64", optional = true, id = true },
+	{ number = 3, name = "source", kind = "uint32", optional = true },
+	{ number = 4, name = "viewers", kind = "int32", repeated = true },
+}
+schema.HideCuesRequest = {
+	{ number = 1, name = "rules", kind = "message", repeated = true, message = "CueRule" },
 }
 schema.SilencePlayerVoiceRequest = {
 	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
@@ -4285,6 +4553,7 @@ schema.Node = {
 	{ number = 20, name = "slider", kind = "message", oneof = "input", message = "Slider" },
 	{ number = 21, name = "toggle", kind = "message", oneof = "input", message = "Toggle" },
 	{ number = 22, name = "dropdown", kind = "message", oneof = "input", message = "Dropdown" },
+	{ number = 53, name = "range", kind = "message", oneof = "input", message = "Range" },
 	{ number = 23, name = "token", kind = "string" },
 	{ number = 24, name = "variables", kind = "message", repeated = true, message = "Node_VariablesEntry" },
 	{ number = 25, name = "steamId", kind = "fixed64", id = true },
@@ -4296,13 +4565,69 @@ schema.Node = {
 	{ number = 31, name = "freeCursor", kind = "bool" },
 	{ number = 33, name = "freeCursorAsks", kind = "uint32" },
 	{ number = 36, name = "cues", kind = "message", repeated = true, message = "Cue" },
+	{ number = 56, name = "timelines", kind = "message", repeated = true, message = "Timeline" },
 	{ number = 37, name = "abilityBarPresses", kind = "bool" },
 	{ number = 38, name = "abilityDisplay", kind = "message", repeated = true, message = "AbilityRow" },
 	{ number = 39, name = "clock", kind = "message", message = "Clock" },
 	{ number = 40, name = "hideInChat", kind = "bool" },
 	{ number = 41, name = "speaking", kind = "string" },
+	{ number = 42, name = "menu", kind = "message", message = "Menu" },
+	{ number = 43, name = "documentInput", kind = "message", message = "DocumentInput" },
+	{ number = 44, name = "documentText", kind = "string" },
+	{ number = 45, name = "gameActions", kind = "enum", repeated = true, enum = GameAction },
+	{ number = 49, name = "followsOverlay", kind = "bool" },
+	{ number = 46, name = "focusOrder", kind = "uint32" },
+	{ number = 47, name = "initialFocus", kind = "bool" },
+	{ number = 48, name = "submits", kind = "bool" },
+	{ number = 50, name = "measure", kind = "string" },
+	{ number = 51, name = "frame", kind = "enum", enum = Frame },
+	{ number = 52, name = "followsPlacement", kind = "bool" },
+	{ number = 54, name = "bindings", kind = "message", repeated = true, message = "Binding" },
+	{ number = 55, name = "list", kind = "message", message = "List" },
 }
 schema.Node_VariablesEntry = {
+	{ number = 1, name = "key", kind = "string" },
+	{ number = 2, name = "value", kind = "string" },
+}
+schema.List = {
+	{ number = 1, name = "row", kind = "message", repeated = true, message = "Node" },
+	{ number = 2, name = "rowHeight", kind = "float" },
+	{ number = 3, name = "first", kind = "uint32" },
+	{ number = 4, name = "total", kind = "uint32" },
+	{ number = 5, name = "rows", kind = "message", repeated = true, message = "Row" },
+	{ number = 6, name = "focusStyle", kind = "message", message = "Style" },
+	{ number = 7, name = "selectedStyle", kind = "message", message = "Style" },
+	{ number = 8, name = "selected", kind = "string" },
+	{ number = 9, name = "focus", kind = "string" },
+	{ number = 10, name = "focusAt", kind = "uint32", optional = true },
+}
+schema.Row = {
+	{ number = 1, name = "key", kind = "string" },
+	{ number = 4, name = "fields", kind = "message", repeated = true, message = "Row_FieldsEntry" },
+}
+schema.Row_FieldsEntry = {
+	{ number = 1, name = "key", kind = "string" },
+	{ number = 2, name = "value", kind = "string" },
+}
+schema.UiWindowEvent = {
+	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
+	{ number = 2, name = "node", kind = "string" },
+	{ number = 3, name = "first", kind = "uint32" },
+	{ number = 4, name = "count", kind = "uint32" },
+	{ number = 5, name = "focus", kind = "string" },
+}
+schema.Binding = {
+	{ number = 1, name = "panel", kind = "string" },
+	{ number = 2, name = "text", kind = "string", optional = true },
+	{ number = 3, name = "visible", kind = "bool", optional = true },
+	{ number = 4, name = "press", kind = "bool" },
+	{ number = 5, name = "token", kind = "string", optional = true },
+	{ number = 6, name = "variables", kind = "message", repeated = true, message = "Binding_VariablesEntry" },
+	{ number = 7, name = "classes", kind = "string", repeated = true },
+	{ number = 8, name = "style", kind = "message", message = "Style" },
+	{ number = 9, name = "image", kind = "string", optional = true },
+}
+schema.Binding_VariablesEntry = {
 	{ number = 1, name = "key", kind = "string" },
 	{ number = 2, name = "value", kind = "string" },
 }
@@ -4329,7 +4654,31 @@ schema.Cue = {
 	{ number = 1, name = "number", kind = "uint32" },
 	{ number = 2, name = "sound", kind = "string" },
 	{ number = 3, name = "seconds", kind = "float" },
-	{ number = 4, name = "delay", kind = "float" },
+}
+schema.Timeline = {
+	{ number = 1, name = "id", kind = "string" },
+	{ number = 2, name = "run", kind = "uint32" },
+	{ number = 4, name = "clock", kind = "enum", enum = TimelineClock },
+	{ number = 5, name = "steps", kind = "message", repeated = true, message = "TimelineStep" },
+}
+schema.TimelineStep = {
+	{ number = 1, name = "at", kind = "float" },
+	{ number = 2, name = "measure", kind = "string" },
+	{ number = 3, name = "classes", kind = "string", repeated = true },
+	{ number = 4, name = "style", kind = "message", message = "Style" },
+	{ number = 5, name = "sound", kind = "string" },
+	{ number = 6, name = "seconds", kind = "float" },
+}
+schema.Menu = {
+	{ number = 1, name = "mode", kind = "enum", enum = MenuMode },
+	{ number = 2, name = "openLabel", kind = "string" },
+	{ number = 3, name = "openRequest", kind = "uint32" },
+	{ number = 4, name = "priority", kind = "int32" },
+}
+schema.DocumentInput = {
+	{ number = 1, name = "placeholder", kind = "string" },
+	{ number = 2, name = "submitLabel", kind = "string" },
+	{ number = 3, name = "control", kind = "uint64" },
 }
 schema.TextEntry = {
 	{ number = 1, name = "text", kind = "string" },
@@ -4353,6 +4702,21 @@ schema.Toggle = {
 schema.Dropdown = {
 	{ number = 1, name = "options", kind = "string", repeated = true },
 	{ number = 2, name = "selected", kind = "uint32" },
+}
+schema.Range = {
+	{ number = 1, name = "handles", kind = "message", repeated = true, message = "RangeHandle" },
+	{ number = 2, name = "min", kind = "float" },
+	{ number = 3, name = "max", kind = "float" },
+	{ number = 4, name = "step", kind = "float" },
+}
+schema.RangeHandle = {
+	{ number = 1, name = "name", kind = "string" },
+	{ number = 2, name = "value", kind = "float" },
+}
+schema.RangeEvent = {
+	{ number = 1, name = "phase", kind = "enum", enum = ActionPhase },
+	{ number = 2, name = "handle", kind = "string" },
+	{ number = 3, name = "values", kind = "float", repeated = true },
 }
 schema.Cycle = {
 	{ number = 1, name = "style", kind = "message", message = "Style" },
@@ -4493,6 +4857,45 @@ schema.UiInputEvent = {
 	{ number = 5, name = "on", kind = "bool", oneof = "value" },
 	{ number = 6, name = "choice", kind = "uint32", oneof = "value" },
 	{ number = 7, name = "wheel", kind = "message", oneof = "value", message = "Wheel" },
+	{ number = 8, name = "range", kind = "message", oneof = "value", message = "RangeEvent" },
+	{ number = 9, name = "row", kind = "string", oneof = "value" },
+}
+schema.UiDocumentEvent = {
+	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
+	{ number = 2, name = "node", kind = "string" },
+	{ number = 3, name = "delivered", kind = "message", oneof = "result", message = "DocumentDelivered" },
+	{ number = 4, name = "failed", kind = "message", oneof = "result", message = "DocumentFailed" },
+}
+schema.DocumentDelivered = {
+	{ number = 1, name = "text", kind = "string" },
+}
+schema.DocumentFailed = {
+	{ number = 1, name = "reason", kind = "enum", enum = DocumentFailure },
+}
+schema.UiActionEvent = {
+	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
+	{ number = 2, name = "action", kind = "enum", enum = GameAction },
+	{ number = 3, name = "phase", kind = "enum", enum = ActionPhase },
+}
+schema.UiOverlayEvent = {
+	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
+	{ number = 2, name = "overlay", kind = "enum", enum = Overlay },
+}
+schema.Bounds = {
+	{ number = 1, name = "x", kind = "int32" },
+	{ number = 2, name = "y", kind = "int32" },
+	{ number = 3, name = "width", kind = "int32" },
+	{ number = 4, name = "height", kind = "int32" },
+}
+schema.UiPlacementEvent = {
+	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
+	{ number = 2, name = "screen", kind = "message", message = "Bounds" },
+	{ number = 3, name = "hud", kind = "message", message = "Bounds" },
+	{ number = 4, name = "measured", kind = "message", repeated = true, message = "Measured" },
+}
+schema.Measured = {
+	{ number = 1, name = "name", kind = "string" },
+	{ number = 2, name = "bounds", kind = "message", message = "Bounds" },
 }
 schema.UiRequest = {
 	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
@@ -4533,6 +4936,7 @@ schema.FrameEvent = {
 	{ number = 3, name = "movement", kind = "message", repeated = true, message = "MovementSample" },
 	{ number = 4, name = "interactions", kind = "enum", repeated = true, enum = InteractionKind },
 	{ number = 5, name = "controllers", kind = "message", repeated = true, message = "PlayerControllers" },
+	{ number = 6, name = "budgetMicroseconds", kind = "uint32" },
 }
 schema.CommandEvent = {
 	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
@@ -4719,6 +5123,13 @@ end
 -- and the known ones still apply.
 function modlock.silenceVoice(concepts: { string }?): boolean
 	return call("SilenceVoice", "SilenceVoiceRequest", { concepts = concepts }) ~= nil
+end
+
+-- hideCues replaces the mod's cue rules: each keeps the particle or sound
+-- it names from its viewers until called again, while the event that
+-- caused the cue still resolves. Stopping the mod shows every cue again.
+function modlock.hideCues(rules: { CueRule }?): boolean
+	return call("HideCues", "HideCuesRequest", { rules = rules }) ~= nil
 end
 
 -- readField reads one schema field of a live entity, such as the int32
@@ -5239,6 +5650,21 @@ export type ModHandlers = {
 	uiPress: (event: UiPressEvent) -> (),
 	-- uiInput reports a change to an input in a player's interface.
 	uiInput: (event: UiInputEvent) -> (),
+	-- uiDocument reports the end of a submission from a player's document
+	-- input, with its whole text or why it failed.
+	uiDocument: (event: UiDocumentEvent) -> (),
+	-- uiAction reports a phase of a game action the root of a player's
+	-- interface follows.
+	uiAction: (event: UiActionEvent) -> (),
+	-- uiOverlay reports the stock overlay that now holds a player's input, to
+	-- a mod whose root follows overlays.
+	uiOverlay: (event: UiOverlayEvent) -> (),
+	-- uiPlacement reports where a player's screen places the mod's interface,
+	-- to a mod whose root follows placement.
+	uiPlacement: (event: UiPlacementEvent) -> (),
+	-- uiWindow reports the run of a list's rows a player's renderer asks for,
+	-- which the mod answers by drawing that list's window.
+	uiWindow: (event: UiWindowEvent) -> (),
 	-- serve calls a service the mod serves from the host.
 	serve: (event: ServiceCall) -> ServiceReply,
 	-- serviceReplied ends one StartServiceCall, in a frame after the call.
@@ -5330,6 +5756,11 @@ local events: { [string]: { request: string, response: string, handler: string }
 	World = { request = "WorldEvent", response = "Empty", handler = "world" },
 	UiPress = { request = "UiPressEvent", response = "Empty", handler = "uiPress" },
 	UiInput = { request = "UiInputEvent", response = "Empty", handler = "uiInput" },
+	UiDocument = { request = "UiDocumentEvent", response = "Empty", handler = "uiDocument" },
+	UiAction = { request = "UiActionEvent", response = "Empty", handler = "uiAction" },
+	UiOverlay = { request = "UiOverlayEvent", response = "Empty", handler = "uiOverlay" },
+	UiPlacement = { request = "UiPlacementEvent", response = "Empty", handler = "uiPlacement" },
+	UiWindow = { request = "UiWindowEvent", response = "Empty", handler = "uiWindow" },
 	Serve = { request = "ServiceCall", response = "ServiceReply", handler = "serve" },
 	ServiceReplied = { request = "ServiceRepliedEvent", response = "Empty", handler = "serviceReplied" },
 	Damage = { request = "DamageEvent", response = "DamageResult", handler = "damage" },
@@ -5763,10 +6194,19 @@ end
 -- draws them, @modlock/ui, serves them with serveInterface, so the library
 -- loads without it.
 export type Interface = {
-	-- press takes a press on the button with id node, or on the ability bar.
-	press: (player: Player, node: string) -> (),
+	-- press takes a press on the button with id node, on the ability bar, or
+	-- on the panel a layout's binding names as action.
+	press: (player: Player, node: string, action: string) -> (),
 	-- change takes a change to the input with id node, or a wheel step.
-	change: (player: Player, node: string, value: (string | number | boolean | Wheel)?) -> (),
+	change: (player: Player, node: string, value: (string | number | boolean | Wheel | RangeEvent)?) -> (),
+	-- act takes a phase of a game action the player's root follows.
+	act: (player: Player, action: GameAction, phase: ActionPhase) -> (),
+	-- overlay takes the stock overlay that now holds the player's input.
+	overlay: (player: Player, overlay: Overlay) -> (),
+	-- placement takes where the player's screen places the interface.
+	placement: (event: UiPlacementEvent) -> (),
+	-- window takes the window of a list a player's screen asks for.
+	window: (event: UiWindowEvent) -> (),
 	-- tick takes the game clock at each frame, before the timers run.
 	tick: (seconds: number) -> (),
 	-- players takes each player list the host reports.
@@ -5981,25 +6421,23 @@ export type CastOptions<M> = {
 }
 
 -- Cast keeps a mode's players: one member for each human who finished
--- joining, made by the mode's join and ended by its leave. Members are keyed
--- by slot and connection generation, so a reconnect is a leave and a join.
--- Cast learns of joins and leaves from the host's player reports and settles
--- them on the next frame; it never walks the player list on a frame where
--- nothing changed.
+-- Cast tracks a mode's active players: one member per connected human, created
+-- by the mode's join callback and cleaned up by its leave callback. Members are
+-- keyed by slot and connection generation, so a reconnect is treated as a leave
+-- followed by a join. Cast updates membership from host player events on the
+-- next frame and avoids scanning the player list when nothing changed.
 --
--- A member may carry a want: to sit on a hero and team, and to come back a
--- while after its hero falls. The mode gives one want for every member or a
--- function that reads it from the member each frame, so a want follows the
--- member's own state. A human whose want leaves the hero free still gets one
--- when the game leaves them on a team without a hero, as its own spawn on
--- joining can, since nothing else would ever seat them. Each frame Cast
--- compares the want with what the member's hero shows, asks the game again at
--- most once a second while they differ, and stops asking once they match.
--- That is a reconciliation loop: a lost or refused ask is only asked again,
--- never reported as a failure.
+-- Each member can declare a target state (hero, team, and respawn delay),
+-- either shared across all members or computed per frame from the member's
+-- state. If the target omits a hero but the game places the player on a team
+-- without one, Cast assigns a hero so the player is not stuck unseated. On each
+-- frame, Cast compares the target state with the member's live hero, retries at
+-- most once per second while they differ, and stops once they match. This is a
+-- reconciliation loop: dropped or rejected requests are retried automatically
+-- rather than reported as errors.
 --
--- A frame costs one pawn read per member, which the mode reads back with
--- pawn instead of asking the game again.
+-- Each frame costs one pawn lookup per member, which the mode can read back
+-- through pawn instead of querying the game again.
 export type Cast<M> = {
 	-- size returns the number of members.
 	size: (self: Cast<M>) -> number,
@@ -6010,8 +6448,8 @@ export type Cast<M> = {
 	-- pawn returns the member's hero as Cast read it this frame.
 	pawn: (self: Cast<M>, player: Player) -> Pawn?,
 	-- frame settles the joins and leaves reported since the last frame, reads
-	-- each member's hero, and asks the game once a second for any want it does
-	-- not show yet. seconds is the game clock.
+	-- each member's hero, and retries applying any desired state that has not
+	-- taken effect yet at most once per second. seconds is the game clock.
 	frame: (self: Cast<M>, seconds: number) -> (),
 }
 
@@ -6238,7 +6676,7 @@ local function side<M>(cast: CastState<M>, seat: Seat<M>): number
 	return if sapphire < amber then 3 else 2
 end
 
--- seatHero asks the game to put the member on hero and their team.
+-- seatHero assigns the member to the given hero and team.
 local function seatHero<M>(cast: CastState<M>, seat: Seat<M>, want: Want, hero: string | number)
 	-- Any hero keeps the one the member has, or else takes a random one.
 	local pawn = seat.pawn
@@ -6289,8 +6727,8 @@ local function reconcile<M>(cast: CastState<M>, seat: Seat<M>, now: number)
 end
 
 -- frame settles the joins and leaves reported since the last frame, reads
--- each member's hero, and asks the game once a second for any want it does
--- not show yet. seconds is the game clock.
+-- each member's hero, and retries applying any desired state that has not taken
+-- effect yet at most once per second. seconds is the game clock.
 function Cast.frame<M>(self: CastState<M>, seconds: number)
 	-- Settle the player list the host reported since the last frame.
 	local reported = self.reported
@@ -6393,6 +6831,117 @@ local function schedule(delay: number, run: () -> number?): Timer
 	}, timerMethods) :: any
 	table.insert(entries, entry)
 	return entry
+end
+
+-- Task is work a mod spreads across frames, so one frame never holds the
+-- server's tick:
+--
+--   local load = modlock.task(function(t)
+--   	for _, row in rows do
+--   		decode(row)
+--   		t:pace()
+--   	end
+--   end)
+--   load:cancel()
+--
+-- A task runs in its own coroutine and starts on the next frame, after the
+-- mod's frame handlers. pace returns at once while the frame is within the
+-- time the host gave the mod and yields to the next frame once it is past it;
+-- frame always yields to the next frame. Between two frames the mod's event
+-- has returned to the host, so damage, commands and pings in the ticks between
+-- run at once against live state. A host that gives the mod no budget sends
+-- zero, and pace then never yields, so a task runs as a plain loop would.
+--
+-- Each frame resumes the tasks that yielded to it in the order they yielded,
+-- each running until it next yields. A resumed task runs one step before pace
+-- can stop it, so a costly task cannot starve the others; the price is that a
+-- frame can overrun its budget by one step of each task. cancel ends a task
+-- at its next pace or frame: its coroutine is closed and runs no further step.
+export type Task = {
+	-- finished reports whether the task ended, by returning, erroring or cancel.
+	finished: boolean,
+	-- cancel ends the task at its next pace or frame.
+	cancel: (self: Task) -> (),
+	-- pace yields to the next frame once this one is past its budget.
+	pace: (self: Task) -> (),
+	-- frame yields to the next frame.
+	frame: (self: Task) -> (),
+}
+
+type TaskEntry = Task & {
+	cancelled: boolean,
+	thread: thread,
+}
+
+-- deadline is the os.clock reading past which the frame is late.
+local deadline = math.huge
+
+-- waitingTasks holds the tasks the next frame resumes, in the order they
+-- yielded.
+local waitingTasks: { TaskEntry } = {}
+
+local taskMethods = {}
+taskMethods.__index = taskMethods
+
+function taskMethods.cancel(self: TaskEntry)
+	self.cancelled = true
+end
+
+function taskMethods.pace(self: TaskEntry)
+	if self.cancelled or modlock.late() then
+		coroutine.yield()
+	end
+end
+
+function taskMethods.frame(self: TaskEntry)
+	coroutine.yield()
+end
+
+-- task starts fn on the next frame and returns its handle.
+function modlock.task(fn: (task: Task) -> ()): Task
+	local entry: TaskEntry = setmetatable({ finished = false, cancelled = false }, taskMethods) :: any
+	entry.thread = coroutine.create(function()
+		fn(entry)
+	end)
+	table.insert(waitingTasks, entry)
+	return entry
+end
+
+-- late reports whether the current frame is past the time the host gave the
+-- mod. It is false whenever the host gave none.
+function modlock.late(): boolean
+	return os.clock() > deadline
+end
+
+-- beginFrame starts the frame's budget, in microseconds, before the frame's
+-- handlers so they count against it. Zero means the host gave none; the
+-- decoder reads an absent budget as zero, which Luau counts as true, so the
+-- test is against zero.
+local function beginFrame(budgetMicroseconds: number)
+	deadline = if budgetMicroseconds ~= 0 then os.clock() + budgetMicroseconds / 1e6 else math.huge
+end
+
+-- resumeTasks resumes the tasks that yielded to this frame, ending each
+-- cancelled one. A task that yields again waits for the next frame.
+local function resumeTasks()
+	local batch = waitingTasks
+	waitingTasks = {}
+	for _, entry in batch do
+		if entry.cancelled then
+			coroutine.close(entry.thread)
+			entry.finished = true
+			continue
+		end
+		local ok, failure = coroutine.resume(entry.thread)
+		if coroutine.status(entry.thread) == "suspended" then
+			table.insert(waitingTasks, entry)
+			continue
+		end
+		entry.finished = true
+		if not ok then
+			modlock.log("task failed: " .. tostring(failure))
+		end
+	end
 end
 
 -- after runs fn once, seconds from now. Time is the game's, so a paused game
@@ -6820,6 +7369,9 @@ local handlers: ModHandlers = {
 	end,
 
 	frame = function(event)
+		-- Start the frame's budget before the library's clocks and the mod's
+		-- handlers, which count against it, then resume the tasks.
+		beginFrame(event.budgetMicroseconds)
 		if interface then
 			interface.tick(event.timeSeconds)
 		end
@@ -6828,6 +7380,7 @@ local handlers: ModHandlers = {
 		for _, handler in frames do
 			handler(event)
 		end
+		resumeTasks()
 	end,
 
 	command = function(event)
@@ -6870,7 +7423,7 @@ local handlers: ModHandlers = {
 		local served = interface
 		if served then
 			modlock.after(0, function()
-				served.press(event.player, event.node)
+				served.press(event.player, event.node, event.action)
 			end)
 		end
 	end,
@@ -6879,6 +7432,43 @@ local handlers: ModHandlers = {
 		if served then
 			modlock.after(0, function()
 				served.change(event.player, event.node, event.value)
+			end)
+		end
+	end,
+	-- This library draws no document input, so no submission can end here.
+	uiDocument = function() end,
+	uiAction = function(event)
+		local served = interface
+		local action, phase = event.action, event.phase
+		if served and action and phase then
+			modlock.after(0, function()
+				served.act(event.player, action, phase)
+			end)
+		end
+	end,
+	uiPlacement = function(event)
+		local served = interface
+		if served then
+			modlock.after(0, function()
+				served.placement(event)
+			end)
+		end
+	end,
+	uiWindow = function(event)
+		local served = interface
+		if served then
+			modlock.after(0, function()
+				served.window(event)
+			end)
+		end
+	end,
+	uiOverlay = function(event)
+		-- The wire leaves out "none", the overlay's zero value.
+		local served = interface
+		if served then
+			local overlay: Overlay = event.overlay or "none"
+			modlock.after(0, function()
+				served.overlay(event.player, overlay)
 			end)
 		end
 	end,

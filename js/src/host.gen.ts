@@ -595,6 +595,75 @@ const cameraParamValues: Record<CameraParam, playersPb.CameraParam> = {
   horizontalOffset: 4,
 }
 
+/** GameAction is one of the game's own bound actions a mod may follow. */
+export type GameAction =
+  | 'scoreboard'
+  | 'extraInfo'
+
+/** gameActionNames decodes each GameAction; an unknown value has no name. */
+const gameActionNames: Partial<Record<number, GameAction>> = {
+  1: 'scoreboard',
+  2: 'extraInfo',
+}
+
+/**
+ * ActionPhase is where a press stands: of a game action, or of a range's
+ * handle.
+ */
+export type ActionPhase =
+  | 'pressed'
+  | 'released'
+  | 'cancelled'
+  | 'moved'
+
+/** actionPhaseNames decodes each ActionPhase; an unknown value has no name. */
+const actionPhaseNames: Partial<Record<number, ActionPhase>> = {
+  1: 'pressed',
+  2: 'released',
+  3: 'cancelled',
+  4: 'moved',
+}
+
+/**
+ * Overlay names the stock interface that holds the player's input. When
+ * several are open, the renderer names the first of chat, the shop, the
+ * build editor, the item draft, a popup and the escape menu.
+ */
+export type Overlay =
+  | 'none'
+  | 'chat'
+  | 'shop'
+  | 'builds'
+  | 'itemDraft'
+  | 'popup'
+  | 'escapeMenu'
+
+/** overlayNames decodes each Overlay; an unknown value has no name. */
+const overlayNames: Partial<Record<number, Overlay>> = {
+  0: 'none',
+  1: 'chat',
+  2: 'shop',
+  3: 'builds',
+  4: 'itemDraft',
+  5: 'popup',
+  6: 'escapeMenu',
+}
+
+/** DocumentFailure says why a document input's submission did not arrive. */
+export type DocumentFailure =
+  | 'tooLarge'
+  | 'expired'
+  | 'cancelled'
+  | 'malformed'
+
+/** documentFailureNames decodes each DocumentFailure; an unknown value has no name. */
+const documentFailureNames: Partial<Record<number, DocumentFailure>> = {
+  1: 'tooLarge',
+  2: 'expired',
+  3: 'cancelled',
+  4: 'malformed',
+}
+
 /** PingKind is how a player pinged. */
 export type PingKind =
   | 'map'
@@ -1356,6 +1425,44 @@ export interface ScreenTiming {
   hold?: number
   /** fadeOut is the time the effect takes to end. */
   fadeOut?: number
+}
+
+/**
+ * CueRule keeps one particle or sound the server starts from chosen players.
+ * The event that caused the cue still resolves; only who sees or hears it
+ * changes. A cue a player's own client predicts, such as their own parry,
+ * never comes from the server, so no rule reaches it.
+ */
+export interface CueRule {
+  /**
+   * sound is a game sound event's name, such as player.melee.parry.shared.
+   * A rule names a sound or a particle, never both.
+   */
+  sound?: string
+  /**
+   * particleId is a particle system's 64-bit resource name, as the game sends
+   * it in a particle create.
+   */
+  particleId?: bigint
+  /**
+   * source is the handle of the entity the cue plays on; unset matches any.
+   */
+  source?: number
+  /**
+   * viewers are the player slots that do not get the cue; empty means every
+   * player.
+   */
+  viewers?: readonly number[]
+}
+
+/** toCueRule encodes a CueRule. */
+function toCueRule(value: CueRule): effectsPb.CueRule {
+  return {
+    sound: value.sound,
+    particleId: value.particleId,
+    source: value.source,
+    viewers: value.viewers?.map((v) => int32(v)),
+  }
 }
 
 /**
@@ -2972,6 +3079,38 @@ function toBotOptions(value: BotOptions): playersPb.BotOptions {
 }
 
 /**
+ * UiWindowEvent is the run of a list's rows a player's renderer asks for:
+ * those near the list's visible box, which it draws as the player scrolls.
+ * The mod answers by drawing the list with that window's rows. A list the
+ * renderer has not asked about yet shows its first 50 rows.
+ */
+export interface UiWindowEvent {
+  /** player is the player whose screen this is. */
+  readonly player: Player
+  /** node is the list node's id. */
+  readonly node: string
+  /**
+   * first is the place of the first row, and count the number of rows, at
+   * most 256.
+   */
+  readonly first: number
+  readonly count: number
+  /** focus is the key of the row that has the focus, or empty for none. */
+  readonly focus: string
+}
+
+/** fromUiWindowEvent decodes an UiWindowEvent. */
+function fromUiWindowEvent(message: uiPb.UiWindowEvent): UiWindowEvent {
+  return {
+    player: Player.of(message.player ?? 0),
+    node: message.node ?? '',
+    first: message.first ?? 0,
+    count: message.count ?? 0,
+    focus: message.focus ?? '',
+  }
+}
+
+/**
  * Wheel reports one wheel step over a slider, anchored to its pointer position.
  */
 export interface Wheel {
@@ -2988,6 +3127,34 @@ function fromWheel(message: uiPb.Wheel): Wheel {
   return {
     delta: message.delta ?? 0,
     fraction: message.fraction ?? 0,
+  }
+}
+
+/** RangeEvent reports the player's hold on one handle of a range. */
+export interface RangeEvent {
+  /**
+   * phase is PRESSED as the player takes the handle, MOVED as it goes,
+   * RELEASED as they let go, and CANCELLED when a stock overlay or the
+   * menu's closing ended the hold, which puts the handles back where they
+   * were, so a mod showing the moves shows its own values again.
+   */
+  readonly phase?: ActionPhase
+  /** handle is the name of the handle the player holds. */
+  readonly handle: string
+  /**
+   * values are every handle's value in order, on a move or a release: the
+   * host clamps each to the range and its step, and refuses values out of
+   * order.
+   */
+  readonly values: number[]
+}
+
+/** fromRangeEvent decodes a RangeEvent. */
+function fromRangeEvent(message: uiPb.RangeEvent): RangeEvent {
+  return {
+    phase: actionPhaseNames[message.phase ?? 0],
+    handle: message.handle ?? '',
+    values: message.values ?? [],
   }
 }
 
@@ -3035,7 +3202,7 @@ export interface UiInputEvent {
   /** node is the id of the input. */
   readonly node: string
   /** value is the input's new value, in the kind its control holds. */
-  readonly value?: string | number | boolean | number | Wheel
+  readonly value?: string | number | boolean | number | Wheel | RangeEvent | string
 }
 
 /** fromUiInputEvent decodes an UiInputEvent. */
@@ -3043,7 +3210,170 @@ function fromUiInputEvent(message: uiPb.UiInputEvent): UiInputEvent {
   return {
     player: Player.of(message.player ?? 0),
     node: message.node ?? '',
-    value: message.value?.case === "wheel" ? fromWheel(message.value.value) : (message.value?.value),
+    value: message.value?.case === "range" ? fromRangeEvent(message.value.value) : (message.value?.case === "wheel" ? fromWheel(message.value.value) : (message.value?.value)),
+  }
+}
+
+/**
+ * UiDocumentEvent ends one submission from a player's document input: the
+ * whole document, or why it did not arrive.
+ */
+export interface UiDocumentEvent {
+  /** player is the player who submitted. */
+  readonly player: Player
+  /** node is the id of the document input. */
+  readonly node: string
+  /** result is the submission's outcome. */
+  readonly result?: DocumentDelivered | DocumentFailed
+}
+
+/** fromUiDocumentEvent decodes an UiDocumentEvent. */
+function fromUiDocumentEvent(message: uiPb.UiDocumentEvent): UiDocumentEvent {
+  return {
+    player: Player.of(message.player ?? 0),
+    node: message.node ?? '',
+    result: message.result?.case === "failed" ? fromDocumentFailed(message.result.value) : (message.result?.case === "delivered" ? fromDocumentDelivered(message.result.value) : (undefined)),
+  }
+}
+
+/** DocumentDelivered is a submission that arrived whole. */
+export interface DocumentDelivered {
+  /**
+   * text is the document the player submitted, at most 262,144 UTF-8 bytes.
+   */
+  readonly text: string
+}
+
+/** fromDocumentDelivered decodes a DocumentDelivered. */
+function fromDocumentDelivered(message: uiPb.DocumentDelivered): DocumentDelivered {
+  return {
+    text: message.text ?? '',
+  }
+}
+
+/** DocumentFailed is a submission that ended without its document. */
+export interface DocumentFailed {
+  /** reason says why it ended. */
+  readonly reason?: DocumentFailure
+}
+
+/** fromDocumentFailed decodes a DocumentFailed. */
+function fromDocumentFailed(message: uiPb.DocumentFailed): DocumentFailed {
+  return {
+    reason: documentFailureNames[message.reason ?? 0],
+  }
+}
+
+/**
+ * UiActionEvent reports one phase of a game action the mod's root follows.
+ * Each press reaches the mod once as pressed, then once as released or
+ * cancelled.
+ */
+export interface UiActionEvent {
+  /** player is the player who pressed. */
+  readonly player: Player
+  /** action is the game action. */
+  readonly action?: GameAction
+  /** phase is where the press stands. */
+  readonly phase?: ActionPhase
+}
+
+/** fromUiActionEvent decodes an UiActionEvent. */
+function fromUiActionEvent(message: uiPb.UiActionEvent): UiActionEvent {
+  return {
+    player: Player.of(message.player ?? 0),
+    action: gameActionNames[message.action ?? 0],
+    phase: actionPhaseNames[message.phase ?? 0],
+  }
+}
+
+/**
+ * UiOverlayEvent reports the stock overlay that now holds a player's input,
+ * to a mod whose root follows overlays.
+ */
+export interface UiOverlayEvent {
+  /** player is the player whose input moved. */
+  readonly player: Player
+  /** overlay is the overlay that holds it, or OVERLAY_NONE. */
+  readonly overlay?: Overlay
+}
+
+/** fromUiOverlayEvent decodes an UiOverlayEvent. */
+function fromUiOverlayEvent(message: uiPb.UiOverlayEvent): UiOverlayEvent {
+  return {
+    player: Player.of(message.player ?? 0),
+    overlay: overlayNames[message.overlay ?? 0],
+  }
+}
+
+/**
+ * Bounds is a box on a player's screen in layout units, the units of a
+ * style's pixels, measured from the screen's top left corner. The screen is
+ * 1080 layout units tall at every resolution.
+ */
+export interface Bounds {
+  /** x is the box's left edge. */
+  readonly x: number
+  /** y is the box's top edge. */
+  readonly y: number
+  /** width is the box's width. */
+  readonly width: number
+  /** height is the box's height. */
+  readonly height: number
+}
+
+/** fromBounds decodes a Bounds. */
+function fromBounds(message: uiPb.Bounds): Bounds {
+  return {
+    x: message.x ?? 0,
+    y: message.y ?? 0,
+    width: message.width ?? 0,
+    height: message.height ?? 0,
+  }
+}
+
+/**
+ * UiPlacementEvent reports where a player's screen places a mod's
+ * interface, to a mod whose root follows placement. Each event holds the
+ * whole placement.
+ */
+export interface UiPlacementEvent {
+  /** player is the player whose screen this is. */
+  readonly player: Player
+  /** screen is the whole screen, at the origin. */
+  readonly screen: Bounds
+  /** hud is the frame the game lays its own HUD out in. */
+  readonly hud: Bounds
+  /**
+   * measured holds the bounds of each node the tree names with measure,
+   * once the renderer has laid it out, in the order of their names.
+   */
+  readonly measured: Measured[]
+}
+
+/** fromUiPlacementEvent decodes an UiPlacementEvent. */
+function fromUiPlacementEvent(message: uiPb.UiPlacementEvent): UiPlacementEvent {
+  return {
+    player: Player.of(message.player ?? 0),
+    screen: fromBounds(message.screen ?? {}),
+    hud: fromBounds(message.hud ?? {}),
+    measured: (message.measured ?? []).map((v) => fromMeasured(v)),
+  }
+}
+
+/** Measured is the bounds of the node a tree names with measure. */
+export interface Measured {
+  /** name is the node's measure. */
+  readonly name: string
+  /** bounds is where the screen laid the node out. */
+  readonly bounds: Bounds
+}
+
+/** fromMeasured decodes a Measured. */
+function fromMeasured(message: uiPb.Measured): Measured {
+  return {
+    name: message.name ?? '',
+    bounds: fromBounds(message.bounds ?? {}),
   }
 }
 
@@ -3162,6 +3492,13 @@ export interface FrameEvent {
    * the presses and releases since the mod's previous frame.
    */
   readonly controllers: PlayerControllers[]
+  /**
+   * budgetMicroseconds is the time this frame may take, counted from when the
+   * mod receives it, or zero when the host gives the mod no budget. A mod's
+   * library resumes its tasks until the budget runs out and leaves the rest
+   * for the next frame.
+   */
+  readonly budgetMicroseconds: number
 }
 
 /** fromFrameEvent decodes a FrameEvent. */
@@ -3172,6 +3509,7 @@ function fromFrameEvent(message: wasmPb.FrameEvent): FrameEvent {
     movement: (message.movement ?? []).map((v) => fromMovementSample(v)),
     interactions: known(message.interactions, (v) => interactionKindNames[v]),
     controllers: (message.controllers ?? []).map((v) => fromPlayerControllers(v)),
+    budgetMicroseconds: message.budgetMicroseconds ?? 0,
   }
 }
 
@@ -4212,6 +4550,15 @@ export function silenceVoice(concepts?: readonly string[]): boolean {
 }
 
 /**
+ * hideCues replaces the mod's cue rules: each keeps the particle or sound
+ * it names from its viewers until called again, while the event that
+ * caused the cue still resolves. Stopping the mod shows every cue again.
+ */
+export function hideCues(rules?: readonly CueRule[]): boolean {
+  return call('HideCues', effectsPb.HideCuesRequest.toBinary({ rules: rules?.map((v) => toCueRule(v)) })) !== undefined
+}
+
+/**
  * readField reads one schema field of a live entity, such as the int32
  * m_iHealth of CBaseEntity. The host finds the field by name, so it
  * survives game updates that move it, and refuses an entity that is not of
@@ -4802,6 +5149,31 @@ export interface ModHandlers {
   uiPress(event: UiPressEvent): void
   /** uiInput reports a change to an input in a player's interface. */
   uiInput(event: UiInputEvent): void
+  /**
+   * uiDocument reports the end of a submission from a player's document
+   * input, with its whole text or why it failed.
+   */
+  uiDocument(event: UiDocumentEvent): void
+  /**
+   * uiAction reports a phase of a game action the root of a player's
+   * interface follows.
+   */
+  uiAction(event: UiActionEvent): void
+  /**
+   * uiOverlay reports the stock overlay that now holds a player's input, to
+   * a mod whose root follows overlays.
+   */
+  uiOverlay(event: UiOverlayEvent): void
+  /**
+   * uiPlacement reports where a player's screen places the mod's interface,
+   * to a mod whose root follows placement.
+   */
+  uiPlacement(event: UiPlacementEvent): void
+  /**
+   * uiWindow reports the run of a list's rows a player's renderer asks for,
+   * which the mod answers by drawing that list's window.
+   */
+  uiWindow(event: UiWindowEvent): void
   /** serve calls a service the mod serves from the host. */
   serve(event: ServiceCall): ServiceReply
   /** serviceReplied ends one StartServiceCall, in a frame after the call. */
@@ -4950,6 +5322,21 @@ export function serveMod(handlers: ModHandlers, bytes: Uint8Array): Uint8Array {
         return reply()
       case 'UiInput':
         handlers.uiInput(fromUiInputEvent(uiPb.UiInputEvent.fromBinary(input)))
+        return reply()
+      case 'UiDocument':
+        handlers.uiDocument(fromUiDocumentEvent(uiPb.UiDocumentEvent.fromBinary(input)))
+        return reply()
+      case 'UiAction':
+        handlers.uiAction(fromUiActionEvent(uiPb.UiActionEvent.fromBinary(input)))
+        return reply()
+      case 'UiOverlay':
+        handlers.uiOverlay(fromUiOverlayEvent(uiPb.UiOverlayEvent.fromBinary(input)))
+        return reply()
+      case 'UiPlacement':
+        handlers.uiPlacement(fromUiPlacementEvent(uiPb.UiPlacementEvent.fromBinary(input)))
+        return reply()
+      case 'UiWindow':
+        handlers.uiWindow(fromUiWindowEvent(uiPb.UiWindowEvent.fromBinary(input)))
         return reply()
       case 'Serve':
         return reply(wasmPb.ServiceReply.toBinary(handlers.serve(fromServiceCall(wasmPb.ServiceCall.fromBinary(input)))))

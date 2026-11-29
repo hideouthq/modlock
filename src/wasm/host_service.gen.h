@@ -873,6 +873,18 @@ class VoiceCalls {
   ~VoiceCalls() = default;
 };
 
+// CuesCalls are the Host calls the cues part of the host answers.
+class CuesCalls {
+ public:
+  // HideCues replaces the mod's cue rules: each keeps the particle or sound
+  // it names from its viewers until called again, while the event that
+  // caused the cue still resolves. Stopping the mod shows every cue again.
+  virtual std::expected<void, std::string> HideCues(const effects::HideCuesRequest& request) = 0;
+
+ protected:
+  ~CuesCalls() = default;
+};
+
 // EffectsCalls are the Host calls the effects part of the host answers.
 class EffectsCalls {
  public:
@@ -973,6 +985,7 @@ struct HostCalls {
   RestoresCalls* restores = nullptr;
   SeatingCalls* seating = nullptr;
   VoiceCalls* voice = nullptr;
+  CuesCalls* cues = nullptr;
   EffectsCalls* effects = nullptr;
   std::string_view absent;
 };
@@ -2273,6 +2286,17 @@ inline Reply Dispatch(const HostCalls& calls, const Call& call) {
          }
          return detail::Answer(calls.voice->SilencePlayerVoice(request));
        }},
+      {"HideCues",
+       [](const HostCalls& calls, const std::string& bytes) {
+         if (calls.cues == nullptr) {
+           return detail::Absent(calls.absent, "HideCues");
+         }
+         effects::HideCuesRequest request;
+         if (!request.ParseFromString(bytes)) {
+           return detail::Fail("the HideCues request is malformed");
+         }
+         return detail::Answer(calls.cues->HideCues(request));
+       }},
       {"ReadDefinitionField",
        [](const HostCalls& calls, const std::string& bytes) {
          if (calls.effects == nullptr) {
@@ -2499,6 +2523,36 @@ class ModClient {
   // UiInput reports a change to an input in a player's interface.
   std::expected<void, std::string> UiInput(const ui::UiInputEvent& event) {
     return Send<void>("UiInput", event);
+  }
+
+  // UiDocument reports the end of a submission from a player's document
+  // input, with its whole text or why it failed.
+  std::expected<void, std::string> UiDocument(const ui::UiDocumentEvent& event) {
+    return Send<void>("UiDocument", event);
+  }
+
+  // UiAction reports a phase of a game action the root of a player's
+  // interface follows.
+  std::expected<void, std::string> UiAction(const ui::UiActionEvent& event) {
+    return Send<void>("UiAction", event);
+  }
+
+  // UiOverlay reports the stock overlay that now holds a player's input, to
+  // a mod whose root follows overlays.
+  std::expected<void, std::string> UiOverlay(const ui::UiOverlayEvent& event) {
+    return Send<void>("UiOverlay", event);
+  }
+
+  // UiPlacement reports where a player's screen places the mod's interface,
+  // to a mod whose root follows placement.
+  std::expected<void, std::string> UiPlacement(const ui::UiPlacementEvent& event) {
+    return Send<void>("UiPlacement", event);
+  }
+
+  // UiWindow reports the run of a list's rows a player's renderer asks for,
+  // which the mod answers by drawing that list's window.
+  std::expected<void, std::string> UiWindow(const ui::UiWindowEvent& event) {
+    return Send<void>("UiWindow", event);
   }
 
   // Serve calls a service the mod serves from the host.

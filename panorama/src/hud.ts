@@ -4,6 +4,7 @@
 
 import {
   type AbilityRow,
+  type GameAction,
   type HudPart,
   type Screen,
 } from '../../src/wasm/ui/ui.pb.js'
@@ -45,13 +46,31 @@ export class Cursor {
 
   /** set frees the cursor or captures it for a screen that holds asks asks. */
   set(free: boolean, asks: number): void {
+    this.apply(free, asks, this.menu)
+  }
+
+  /** menuCapture holds the cursor on behalf of a local menu alongside root asks. */
+  menuCapture(open: boolean): void {
+    this.apply(this.requested, this.asked, open)
+  }
+
+  private requested = false
+  private menu = false
+
+  private apply(requested: boolean, asks: number, menu: boolean): void {
+    // A menu can ask for the cursor without changing a root panel's request.
+    const menuChanged = menu !== this.menu
+    const free = requested || menu
+    this.requested = requested
+    this.menu = menu
+
     // A rise in the count is an ask, which counts even when the cursor is
     // already free here.
-    const again = free && asks !== this.asked
+    const again = (requested && asks !== this.asked) || (menuChanged && menu)
     this.asked = asks
     this.wanted = free
     if ((free && !this.heroPresent) || (free === this.free && !again)) return
-    this.send(free)
+    this.send(free, !menuChanged)
   }
 
   /** hero tells the cursor whether the local hero is in the game's HUD. */
@@ -63,14 +82,14 @@ export class Cursor {
 
     // Free the cursor again if a screen wants it.
     this.free = false
-    if (this.wanted) this.send(true)
+    if (this.wanted) this.send(true, false)
   }
 
-  private send(free: boolean): void {
+  private send(free: boolean, dropFocus: boolean): void {
     // Hand the keyboard back to the game before it takes the cursor, then
     // tell the game.
     this.free = free
-    if (!free) {
+    if (!free && dropFocus) {
       this.dispatch('DropInputFocus', this.hud)
     }
     this.dispatch('CitadelConCommand', `hud_free_cursor ${free ? 1 : 0}`)
@@ -117,6 +136,48 @@ export function cursorAsks(screen: Screen | null): number {
       total +
       (tree.nodes?.find((node) => (node.id ?? '') === '')?.freeCursorAsks ?? 0),
     0,
+  )
+}
+
+/** gameActionMods lists, by action, the mods whose roots in screen follow it. */
+export function gameActionMods(
+  screen: Screen | null,
+): Map<GameAction, Set<string>> {
+  const following = new Map<GameAction, Set<string>>()
+  for (const tree of screen?.trees ?? []) {
+    const root = tree.nodes?.find((node) => (node.id ?? '') === '')
+    for (const action of root?.gameActions ?? []) {
+      if (!following.has(action)) following.set(action, new Set())
+      following.get(action)!.add(tree.mod ?? '')
+    }
+  }
+  return following
+}
+
+/** overlayMods lists the mods whose roots in screen follow the stock overlays. */
+export function overlayMods(screen: Screen | null): Set<string> {
+  return new Set(
+    (screen?.trees ?? [])
+      .filter(
+        (tree) =>
+          tree.nodes?.find((node) => (node.id ?? '') === '')?.followsOverlay,
+      )
+      .map((tree) => tree.mod ?? ''),
+  )
+}
+
+/**
+ * placementMods maps each mod whose root in screen follows placement to its
+ * tree's generation.
+ */
+export function placementMods(screen: Screen | null): Map<string, bigint> {
+  return new Map(
+    (screen?.trees ?? [])
+      .filter(
+        (tree) =>
+          tree.nodes?.find((node) => (node.id ?? '') === '')?.followsPlacement,
+      )
+      .map((tree) => [tree.mod ?? '', tree.generation ?? 0n]),
   )
 }
 

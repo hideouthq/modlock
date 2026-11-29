@@ -16,6 +16,44 @@ import (
 	json "github.com/aperturerobotics/protobuf-go-lite/json"
 )
 
+// Frame is the box a mod's root fills.
+type Frame int32
+
+const (
+	// FRAME_SCREEN is the whole screen.
+	Frame_FRAME_SCREEN Frame = 0
+	// FRAME_HUD is the box the game lays its own HUD out in: the whole screen,
+	// or its middle 16:9 when the player keeps a wide screen's HUD there. A root
+	// aligned to its edges sits beside the stock HUD's corners.
+	Frame_FRAME_HUD Frame = 1
+)
+
+// Enum value maps for Frame.
+var (
+	Frame_name = map[int32]string{
+		0: "FRAME_SCREEN",
+		1: "FRAME_HUD",
+	}
+	Frame_value = map[string]int32{
+		"FRAME_SCREEN": 0,
+		"FRAME_HUD":    1,
+	}
+)
+
+func (x Frame) Enum() *Frame {
+	p := new(Frame)
+	*p = x
+	return p
+}
+
+func (x Frame) String() string {
+	name, valid := Frame_name[int32(x)]
+	if valid {
+		return name
+	}
+	return strconv.Itoa(int(x))
+}
+
 // ClockFormat writes a clock's time.
 type ClockFormat int32
 
@@ -51,6 +89,43 @@ func (x ClockFormat) Enum() *ClockFormat {
 
 func (x ClockFormat) String() string {
 	name, valid := ClockFormat_name[int32(x)]
+	if valid {
+		return name
+	}
+	return strconv.Itoa(int(x))
+}
+
+// TimelineClock is the clock a timeline runs on.
+type TimelineClock int32
+
+const (
+	// TIMELINE_CLOCK_WALL runs on the player's own time, through the game's
+	// pauses.
+	TimelineClock_TIMELINE_CLOCK_WALL TimelineClock = 0
+	// TIMELINE_CLOCK_GAME holds while the game is paused, and runs on after.
+	TimelineClock_TIMELINE_CLOCK_GAME TimelineClock = 1
+)
+
+// Enum value maps for TimelineClock.
+var (
+	TimelineClock_name = map[int32]string{
+		0: "TIMELINE_CLOCK_WALL",
+		1: "TIMELINE_CLOCK_GAME",
+	}
+	TimelineClock_value = map[string]int32{
+		"TIMELINE_CLOCK_WALL": 0,
+		"TIMELINE_CLOCK_GAME": 1,
+	}
+)
+
+func (x TimelineClock) Enum() *TimelineClock {
+	p := new(TimelineClock)
+	*p = x
+	return p
+}
+
+func (x TimelineClock) String() string {
+	name, valid := TimelineClock_name[int32(x)]
 	if valid {
 		return name
 	}
@@ -168,6 +243,158 @@ func (x HeroLook) String() string {
 	return strconv.Itoa(int(x))
 }
 
+// GameAction is one of the game's own bound actions a mod may follow.
+type GameAction int32
+
+const (
+	// GAME_ACTION_UNKNOWN names no action.
+	GameAction_GAME_ACTION_UNKNOWN GameAction = 0
+	// GAME_ACTION_SCOREBOARD holds the game's Tab screen while it is held.
+	GameAction_GAME_ACTION_SCOREBOARD GameAction = 1
+	// GAME_ACTION_EXTRA_INFO shows the HUD's detail view while it is held. The
+	// game reports it only as the gDetailView class on its HUD panels.
+	GameAction_GAME_ACTION_EXTRA_INFO GameAction = 2
+)
+
+// Enum value maps for GameAction.
+var (
+	GameAction_name = map[int32]string{
+		0: "GAME_ACTION_UNKNOWN",
+		1: "GAME_ACTION_SCOREBOARD",
+		2: "GAME_ACTION_EXTRA_INFO",
+	}
+	GameAction_value = map[string]int32{
+		"GAME_ACTION_UNKNOWN":    0,
+		"GAME_ACTION_SCOREBOARD": 1,
+		"GAME_ACTION_EXTRA_INFO": 2,
+	}
+)
+
+func (x GameAction) Enum() *GameAction {
+	p := new(GameAction)
+	*p = x
+	return p
+}
+
+func (x GameAction) String() string {
+	name, valid := GameAction_name[int32(x)]
+	if valid {
+		return name
+	}
+	return strconv.Itoa(int(x))
+}
+
+// ActionPhase is where a press stands: of a game action, or of a range's
+// handle.
+type ActionPhase int32
+
+const (
+	// ACTION_PHASE_UNKNOWN names no phase.
+	ActionPhase_ACTION_PHASE_UNKNOWN ActionPhase = 0
+	// ACTION_PHASE_PRESSED starts a press.
+	ActionPhase_ACTION_PHASE_PRESSED ActionPhase = 1
+	// ACTION_PHASE_RELEASED ends a press as the player let go.
+	ActionPhase_ACTION_PHASE_RELEASED ActionPhase = 2
+	// ACTION_PHASE_CANCELLED ends a press before the player let go, as a stock
+	// overlay took the player's input or the screen lost the HUD. The release
+	// that follows sends nothing.
+	ActionPhase_ACTION_PHASE_CANCELLED ActionPhase = 3
+	// ACTION_PHASE_MOVED reports where a range's handles stand while the
+	// player still holds one, at most ten times a second. A game action never
+	// moves.
+	ActionPhase_ACTION_PHASE_MOVED ActionPhase = 4
+)
+
+// Enum value maps for ActionPhase.
+var (
+	ActionPhase_name = map[int32]string{
+		0: "ACTION_PHASE_UNKNOWN",
+		1: "ACTION_PHASE_PRESSED",
+		2: "ACTION_PHASE_RELEASED",
+		3: "ACTION_PHASE_CANCELLED",
+		4: "ACTION_PHASE_MOVED",
+	}
+	ActionPhase_value = map[string]int32{
+		"ACTION_PHASE_UNKNOWN":   0,
+		"ACTION_PHASE_PRESSED":   1,
+		"ACTION_PHASE_RELEASED":  2,
+		"ACTION_PHASE_CANCELLED": 3,
+		"ACTION_PHASE_MOVED":     4,
+	}
+)
+
+func (x ActionPhase) Enum() *ActionPhase {
+	p := new(ActionPhase)
+	*p = x
+	return p
+}
+
+func (x ActionPhase) String() string {
+	name, valid := ActionPhase_name[int32(x)]
+	if valid {
+		return name
+	}
+	return strconv.Itoa(int(x))
+}
+
+// Overlay names the stock interface that holds the player's input. When
+// several are open, the renderer names the first of chat, the shop, the
+// build editor, the item draft, a popup and the escape menu.
+type Overlay int32
+
+const (
+	// OVERLAY_NONE means the game has the player's input.
+	Overlay_OVERLAY_NONE Overlay = 0
+	// OVERLAY_CHAT is the chat box, open for typing.
+	Overlay_OVERLAY_CHAT Overlay = 1
+	// OVERLAY_SHOP is the item shop.
+	Overlay_OVERLAY_SHOP Overlay = 2
+	// OVERLAY_BUILDS is the build editor.
+	Overlay_OVERLAY_BUILDS Overlay = 3
+	// OVERLAY_ITEM_DRAFT is the item draft's choice.
+	Overlay_OVERLAY_ITEM_DRAFT Overlay = 4
+	// OVERLAY_POPUP is a stock popup, such as a confirmation.
+	Overlay_OVERLAY_POPUP Overlay = 5
+	// OVERLAY_ESCAPE_MENU is the escape menu, which pauses a local game.
+	Overlay_OVERLAY_ESCAPE_MENU Overlay = 6
+)
+
+// Enum value maps for Overlay.
+var (
+	Overlay_name = map[int32]string{
+		0: "OVERLAY_NONE",
+		1: "OVERLAY_CHAT",
+		2: "OVERLAY_SHOP",
+		3: "OVERLAY_BUILDS",
+		4: "OVERLAY_ITEM_DRAFT",
+		5: "OVERLAY_POPUP",
+		6: "OVERLAY_ESCAPE_MENU",
+	}
+	Overlay_value = map[string]int32{
+		"OVERLAY_NONE":        0,
+		"OVERLAY_CHAT":        1,
+		"OVERLAY_SHOP":        2,
+		"OVERLAY_BUILDS":      3,
+		"OVERLAY_ITEM_DRAFT":  4,
+		"OVERLAY_POPUP":       5,
+		"OVERLAY_ESCAPE_MENU": 6,
+	}
+)
+
+func (x Overlay) Enum() *Overlay {
+	p := new(Overlay)
+	*p = x
+	return p
+}
+
+func (x Overlay) String() string {
+	name, valid := Overlay_name[int32(x)]
+	if valid {
+		return name
+	}
+	return strconv.Itoa(int(x))
+}
+
 // HudPart is a part of the game's own HUD a mod may hide from a player.
 type HudPart int32
 
@@ -223,6 +450,59 @@ const (
 	// reticle, the clip ring and ammo count, and the stamina pips. The ammo
 	// warnings stay.
 	HudPart_HUD_PART_CROSSHAIR HudPart = 15
+	// HUD_PART_CAST_FAILED is the notice under the crosshair that names an
+	// ability the player could not cast and why, such as a cooldown or too
+	// little stamina.
+	HudPart_HUD_PART_CAST_FAILED HudPart = 16
+	// HUD_PART_EVENT_INDICATORS is the icons and numbers the game floats at
+	// each event that affects the player, such as a status applied to them, an
+	// item they used or souls they picked up.
+	HudPart_HUD_PART_EVENT_INDICATORS HudPart = 17
+	// HUD_PART_STATUS_INDICATORS is the event indicators that name a crowd
+	// control status applied to the player: stunned, silenced, disarmed, asleep
+	// or immobilized. Damage and healing numbers and items used stay.
+	HudPart_HUD_PART_STATUS_INDICATORS HudPart = 18
+	// HUD_PART_KILL_FEED is the feed of kills and other match events at the
+	// upper right.
+	HudPart_HUD_PART_KILL_FEED HudPart = 19
+	// HUD_PART_OBJECTIVES is the health of each team's objectives: the bars
+	// under the top bar and the final objective's markers at the screen's
+	// sides.
+	HudPart_HUD_PART_OBJECTIVES HudPart = 20
+	// HUD_PART_HINTS is the game's tips beside the crosshair, such as how to
+	// use an ability or buy an item.
+	HudPart_HUD_PART_HINTS HudPart = 21
+	// HUD_PART_OFFSCREEN_ATTACKERS is the markers at the edge of the screen
+	// that point to an enemy who hurt the player from out of view. The
+	// damage direction ring around the crosshair stays.
+	HudPart_HUD_PART_OFFSCREEN_ATTACKERS HudPart = 22
+	// HUD_PART_DAMAGED_TARGET is the hero badge and health bar the game shows
+	// over the crosshair for the enemy the player last hurt, which names a
+	// target the mod may keep hidden.
+	HudPart_HUD_PART_DAMAGED_TARGET HudPart = 23
+	// HUD_PART_DAMAGE_REPORT is the report of the damage the player took and
+	// dealt, which the game shows after a death.
+	HudPart_HUD_PART_DAMAGE_REPORT HudPart = 24
+	// HUD_PART_TESTING_TOOLS is the sandbox's test tools panel at the upper
+	// right, with its hint to hold a key to open it.
+	HudPart_HUD_PART_TESTING_TOOLS HudPart = 25
+	// HUD_PART_PLAYTEST_NOTICE is the notice the game shows over a playtest
+	// build's HUD.
+	HudPart_HUD_PART_PLAYTEST_NOTICE HudPart = 26
+	// HUD_PART_SHOP_PROMPT is the shop's sign and the prompt to open it that
+	// the game shows while the player stands at a shop. The shop itself still
+	// opens.
+	HudPart_HUD_PART_SHOP_PROMPT HudPart = 27
+	// HUD_PART_UNIT_MARKERS is the markers with a distance that the game puts
+	// over players and other units, such as a ping's target or a trooper the
+	// player should follow.
+	HudPart_HUD_PART_UNIT_MARKERS HudPart = 28
+	// HUD_PART_FLEX_SLOT_NOTICE is the notice that a flex item slot unlocked.
+	// The game's other notices stay.
+	HudPart_HUD_PART_FLEX_SLOT_NOTICE HudPart = 29
+	// HUD_PART_ABILITY_REMINDERS is the reminders under the abilities to hold a
+	// key to unlock or upgrade an ability. The abilities stay.
+	HudPart_HUD_PART_ABILITY_REMINDERS HudPart = 30
 )
 
 // Enum value maps for HudPart.
@@ -244,24 +524,54 @@ var (
 		13: "HUD_PART_MINIMAP_PLAYERS",
 		14: "HUD_PART_INVENTORY",
 		15: "HUD_PART_CROSSHAIR",
+		16: "HUD_PART_CAST_FAILED",
+		17: "HUD_PART_EVENT_INDICATORS",
+		18: "HUD_PART_STATUS_INDICATORS",
+		19: "HUD_PART_KILL_FEED",
+		20: "HUD_PART_OBJECTIVES",
+		21: "HUD_PART_HINTS",
+		22: "HUD_PART_OFFSCREEN_ATTACKERS",
+		23: "HUD_PART_DAMAGED_TARGET",
+		24: "HUD_PART_DAMAGE_REPORT",
+		25: "HUD_PART_TESTING_TOOLS",
+		26: "HUD_PART_PLAYTEST_NOTICE",
+		27: "HUD_PART_SHOP_PROMPT",
+		28: "HUD_PART_UNIT_MARKERS",
+		29: "HUD_PART_FLEX_SLOT_NOTICE",
+		30: "HUD_PART_ABILITY_REMINDERS",
 	}
 	HudPart_value = map[string]int32{
-		"HUD_PART_UNKNOWN":          0,
-		"HUD_PART_LEVEL_UP":         1,
-		"HUD_PART_OWN_HEALTH":       2,
-		"HUD_PART_TOP_BAR":          3,
-		"HUD_PART_AMMO":             4,
-		"HUD_PART_SOULS":            5,
-		"HUD_PART_MINIMAP":          6,
-		"HUD_PART_ABILITIES":        7,
-		"HUD_PART_STATUS":           8,
-		"HUD_PART_STATS":            9,
-		"HUD_PART_HERO_PICKER":      10,
-		"HUD_PART_BROKER_COUNTDOWN": 11,
-		"HUD_PART_ALL":              12,
-		"HUD_PART_MINIMAP_PLAYERS":  13,
-		"HUD_PART_INVENTORY":        14,
-		"HUD_PART_CROSSHAIR":        15,
+		"HUD_PART_UNKNOWN":             0,
+		"HUD_PART_LEVEL_UP":            1,
+		"HUD_PART_OWN_HEALTH":          2,
+		"HUD_PART_TOP_BAR":             3,
+		"HUD_PART_AMMO":                4,
+		"HUD_PART_SOULS":               5,
+		"HUD_PART_MINIMAP":             6,
+		"HUD_PART_ABILITIES":           7,
+		"HUD_PART_STATUS":              8,
+		"HUD_PART_STATS":               9,
+		"HUD_PART_HERO_PICKER":         10,
+		"HUD_PART_BROKER_COUNTDOWN":    11,
+		"HUD_PART_ALL":                 12,
+		"HUD_PART_MINIMAP_PLAYERS":     13,
+		"HUD_PART_INVENTORY":           14,
+		"HUD_PART_CROSSHAIR":           15,
+		"HUD_PART_CAST_FAILED":         16,
+		"HUD_PART_EVENT_INDICATORS":    17,
+		"HUD_PART_STATUS_INDICATORS":   18,
+		"HUD_PART_KILL_FEED":           19,
+		"HUD_PART_OBJECTIVES":          20,
+		"HUD_PART_HINTS":               21,
+		"HUD_PART_OFFSCREEN_ATTACKERS": 22,
+		"HUD_PART_DAMAGED_TARGET":      23,
+		"HUD_PART_DAMAGE_REPORT":       24,
+		"HUD_PART_TESTING_TOOLS":       25,
+		"HUD_PART_PLAYTEST_NOTICE":     26,
+		"HUD_PART_SHOP_PROMPT":         27,
+		"HUD_PART_UNIT_MARKERS":        28,
+		"HUD_PART_FLEX_SLOT_NOTICE":    29,
+		"HUD_PART_ABILITY_REMINDERS":   30,
 	}
 )
 
@@ -307,31 +617,52 @@ const (
 	Kind_KIND_INPUT Kind = 7
 	// KIND_AVATAR shows the Steam picture of the player its steam_id names.
 	Kind_KIND_AVATAR Kind = 8
+	// KIND_MENU shows children only while its renderer-owned surface is open.
+	Kind_KIND_MENU Kind = 9
+	// KIND_MENU_CLOSE dismisses the containing menu without a server event.
+	Kind_KIND_MENU_CLOSE Kind = 10
+	// KIND_DOCUMENT_INPUT edits and explicitly submits a text document.
+	Kind_KIND_DOCUMENT_INPUT Kind = 11
+	// KIND_DOCUMENT_OUTPUT shows selectable, non-editable plain text.
+	Kind_KIND_DOCUMENT_OUTPUT Kind = 12
+	// KIND_LIST scrolls the keyed rows of its list, drawing each from the
+	// list's row template. It lists no children.
+	Kind_KIND_LIST Kind = 13
 )
 
 // Enum value maps for Kind.
 var (
 	Kind_name = map[int32]string{
-		0: "KIND_PANEL",
-		1: "KIND_LABEL",
-		2: "KIND_IMAGE",
-		3: "KIND_BUTTON",
-		4: "KIND_LAYOUT",
-		5: "KIND_ROUTE",
-		6: "KIND_HERO_IMAGE",
-		7: "KIND_INPUT",
-		8: "KIND_AVATAR",
+		0:  "KIND_PANEL",
+		1:  "KIND_LABEL",
+		2:  "KIND_IMAGE",
+		3:  "KIND_BUTTON",
+		4:  "KIND_LAYOUT",
+		5:  "KIND_ROUTE",
+		6:  "KIND_HERO_IMAGE",
+		7:  "KIND_INPUT",
+		8:  "KIND_AVATAR",
+		9:  "KIND_MENU",
+		10: "KIND_MENU_CLOSE",
+		11: "KIND_DOCUMENT_INPUT",
+		12: "KIND_DOCUMENT_OUTPUT",
+		13: "KIND_LIST",
 	}
 	Kind_value = map[string]int32{
-		"KIND_PANEL":      0,
-		"KIND_LABEL":      1,
-		"KIND_IMAGE":      2,
-		"KIND_BUTTON":     3,
-		"KIND_LAYOUT":     4,
-		"KIND_ROUTE":      5,
-		"KIND_HERO_IMAGE": 6,
-		"KIND_INPUT":      7,
-		"KIND_AVATAR":     8,
+		"KIND_PANEL":           0,
+		"KIND_LABEL":           1,
+		"KIND_IMAGE":           2,
+		"KIND_BUTTON":          3,
+		"KIND_LAYOUT":          4,
+		"KIND_ROUTE":           5,
+		"KIND_HERO_IMAGE":      6,
+		"KIND_INPUT":           7,
+		"KIND_AVATAR":          8,
+		"KIND_MENU":            9,
+		"KIND_MENU_CLOSE":      10,
+		"KIND_DOCUMENT_INPUT":  11,
+		"KIND_DOCUMENT_OUTPUT": 12,
+		"KIND_LIST":            13,
 	}
 )
 
@@ -343,6 +674,46 @@ func (x Kind) Enum() *Kind {
 
 func (x Kind) String() string {
 	name, valid := Kind_name[int32(x)]
+	if valid {
+		return name
+	}
+	return strconv.Itoa(int(x))
+}
+
+// MenuMode selects how the game's scoreboard input affects a menu.
+type MenuMode int32
+
+const (
+	// MENU_MODE_MANUAL only opens on a button press or a new OpenRequest.
+	MenuMode_MENU_MODE_MANUAL MenuMode = 0
+	// MENU_MODE_TOGGLE toggles on each fresh scoreboard press.
+	MenuMode_MENU_MODE_TOGGLE MenuMode = 1
+	// MENU_MODE_HOLD opens on a fresh press and closes on release.
+	MenuMode_MENU_MODE_HOLD MenuMode = 2
+)
+
+// Enum value maps for MenuMode.
+var (
+	MenuMode_name = map[int32]string{
+		0: "MENU_MODE_MANUAL",
+		1: "MENU_MODE_TOGGLE",
+		2: "MENU_MODE_HOLD",
+	}
+	MenuMode_value = map[string]int32{
+		"MENU_MODE_MANUAL": 0,
+		"MENU_MODE_TOGGLE": 1,
+		"MENU_MODE_HOLD":   2,
+	}
+)
+
+func (x MenuMode) Enum() *MenuMode {
+	p := new(MenuMode)
+	*p = x
+	return p
+}
+
+func (x MenuMode) String() string {
+	name, valid := MenuMode_name[int32(x)]
 	if valid {
 		return name
 	}
@@ -761,6 +1132,55 @@ func (x Align) String() string {
 	return strconv.Itoa(int(x))
 }
 
+// DocumentFailure says why a document input's submission did not arrive.
+type DocumentFailure int32
+
+const (
+	DocumentFailure_DOCUMENT_FAILURE_UNKNOWN DocumentFailure = 0
+	// TooLarge is a document longer than 262,144 UTF-8 bytes.
+	DocumentFailure_DOCUMENT_FAILURE_TOO_LARGE DocumentFailure = 1
+	// Expired is a transfer that did not finish within its deadline: 20
+	// seconds and one more for each 14,400 bytes the document declares.
+	DocumentFailure_DOCUMENT_FAILURE_EXPIRED DocumentFailure = 2
+	// Cancelled is a transfer the player stopped, as by closing its menu.
+	DocumentFailure_DOCUMENT_FAILURE_CANCELLED DocumentFailure = 3
+	// Malformed is a transfer whose frames were missing, out of order, or
+	// not text.
+	DocumentFailure_DOCUMENT_FAILURE_MALFORMED DocumentFailure = 4
+)
+
+// Enum value maps for DocumentFailure.
+var (
+	DocumentFailure_name = map[int32]string{
+		0: "DOCUMENT_FAILURE_UNKNOWN",
+		1: "DOCUMENT_FAILURE_TOO_LARGE",
+		2: "DOCUMENT_FAILURE_EXPIRED",
+		3: "DOCUMENT_FAILURE_CANCELLED",
+		4: "DOCUMENT_FAILURE_MALFORMED",
+	}
+	DocumentFailure_value = map[string]int32{
+		"DOCUMENT_FAILURE_UNKNOWN":   0,
+		"DOCUMENT_FAILURE_TOO_LARGE": 1,
+		"DOCUMENT_FAILURE_EXPIRED":   2,
+		"DOCUMENT_FAILURE_CANCELLED": 3,
+		"DOCUMENT_FAILURE_MALFORMED": 4,
+	}
+)
+
+func (x DocumentFailure) Enum() *DocumentFailure {
+	p := new(DocumentFailure)
+	*p = x
+	return p
+}
+
+func (x DocumentFailure) String() string {
+	name, valid := DocumentFailure_name[int32(x)]
+	if valid {
+		return name
+	}
+	return strconv.Itoa(int(x))
+}
+
 // Node is one panel in a tree. The root's id is empty; it is a full-screen
 // panel that lets clicks through to the game.
 type Node struct {
@@ -841,16 +1261,18 @@ type Node struct {
 	HeroLook HeroLook `protobuf:"varint,18,opt,name=hero_look,json=heroLook,proto3" json:"heroLook,omitempty"`
 	// Input is the control an input node draws and the value it holds. Each
 	// change the player makes reaches the mod as a UiInputEvent, which the host
-	// checks against the control: a slider's range and step, a dropdown's
-	// options, an entry's length. The renderer keeps the player's own edit
-	// until a draw changes the value the node holds, so the mod's value is the
-	// truth and a redraw for another reason does not undo a change in flight.
+	// checks against the control: a slider's or a range's bounds and step, a
+	// dropdown's options, an entry's length. The renderer keeps the player's
+	// own edit until a draw changes the value the node holds, so the mod's
+	// value is the truth and a redraw for another reason does not undo a
+	// change in flight.
 	//
 	// Types that are assignable to Input:
 	//	*Node_TextEntry
 	//	*Node_Slider
 	//	*Node_Toggle
 	//	*Node_Dropdown
+	//	*Node_Range
 	Input isNode_Input `protobuf_oneof:"input"`
 	// Token draws a label in the player's language: a token of the game's
 	// localization, such as "#Citadel_HeroName_Haze", shown in place of text.
@@ -899,6 +1321,9 @@ type Node struct {
 	// playing it, so a reloaded renderer plays nothing old, and plays a new UI
 	// lifetime's list from its start. The list keeps only the last few cues.
 	Cues []*Cue `protobuf:"bytes,36,rep,name=cues,proto3" json:"cues,omitempty"`
+	// Timelines are the root's timed presentations, by id; only the root's
+	// list counts.
+	Timelines []*Timeline `protobuf:"bytes,56,rep,name=timelines,proto3" json:"timelines,omitempty"`
 	// AbilityBarPresses asks for clicks on the game's own ability bar: a click
 	// on the icon or the upgrade pips of the ability in slot N, 0 to 3, reaches
 	// the mod as a press of the node "ability:N", which no element's id can be.
@@ -933,6 +1358,56 @@ type Node struct {
 	// that finds no top bar hides the node. A mod marks who is talking this
 	// way without drawing the tree again as voices start and stop.
 	Speaking string `protobuf:"bytes,41,opt,name=speaking,proto3" json:"speaking,omitempty"`
+	// Menu configures the local lifetime of a menu's children.
+	Menu *Menu `protobuf:"bytes,42,opt,name=menu,proto3" json:"menu,omitempty"`
+	// DocumentInput configures a form that sends one whole document on submit.
+	DocumentInput *DocumentInput `protobuf:"bytes,43,opt,name=document_input,json=documentInput,proto3" json:"documentInput,omitempty"`
+	// DocumentText is the plain, selectable text of a document output, at most
+	// 262,144 UTF-8 bytes.
+	DocumentText string `protobuf:"bytes,44,opt,name=document_text,json=documentText,proto3" json:"documentText,omitempty"`
+	// GameActions asks to follow the game's own bound actions: each press,
+	// release and cancellation of one reaches the mod as a UiActionEvent, on
+	// whichever key the player bound it to. The game keeps doing what the
+	// action does. The renderer reports an action only while the screen may
+	// hold the player's HUD and no stock overlay, such as chat, the shop or the
+	// escape menu, has the player's input. Only the root's list counts.
+	GameActions []GameAction `protobuf:"varint,45,rep,packed,name=game_actions,json=gameActions,proto3" json:"gameActions,omitempty"`
+	// FollowsOverlay asks, on the root only, for a UiOverlay event each time a
+	// different stock overlay takes the player's input or gives it back, and
+	// once with the current overlay when the root starts to follow.
+	FollowsOverlay bool `protobuf:"varint,49,opt,name=follows_overlay,json=followsOverlay,proto3" json:"followsOverlay,omitempty"`
+	// FocusOrder places a button or input in the order the game's keyboard
+	// and controller navigation moves through, lowest first; zero leaves the
+	// control to the game's own order. The panel is remade when it changes.
+	FocusOrder uint32 `protobuf:"varint,46,opt,name=focus_order,json=focusOrder,proto3" json:"focusOrder,omitempty"`
+	// InitialFocus gives this button or input the keyboard when the menu that
+	// holds it opens.
+	InitialFocus bool `protobuf:"varint,47,opt,name=initial_focus,json=initialFocus,proto3" json:"initialFocus,omitempty"`
+	// Submits marks the button that Enter in a text entry presses. The entry
+	// and the button share a menu, or both sit outside every menu; the press
+	// follows the entry's edit, as any press does.
+	Submits bool `protobuf:"varint,48,opt,name=submits,proto3" json:"submits,omitempty"`
+	// Measure names the node in the placement reports its mod hears while
+	// the root follows placement: letters, digits, '_', '-' and '.', at most 64 bytes.
+	// Names are unique within a tree; of two nodes with one name, the renderer
+	// reports one.
+	Measure string `protobuf:"bytes,50,opt,name=measure,proto3" json:"measure,omitempty"`
+	// Frame is the box the root fills, on the root only: the screen, or the
+	// part of it where the game lays out its own HUD.
+	Frame Frame `protobuf:"varint,51,opt,name=frame,proto3" json:"frame,omitempty"`
+	// FollowsPlacement asks, on the root only, for a UiPlacement event with the
+	// screen's size, the HUD's frame and the bounds of each measured node: once
+	// when the root starts to follow, then each time one of them changes.
+	FollowsPlacement bool `protobuf:"varint,52,opt,name=follows_placement,json=followsPlacement,proto3" json:"followsPlacement,omitempty"`
+	// Bindings set parts of a layout node's layout, which keeps the fonts, art
+	// and localized strings its author drew: each binding names a panel by its
+	// id within the layout, and the renderer sets only what the binding sets.
+	// Only a layout node holds bindings, at most 64, each naming a different
+	// panel.
+	Bindings []*Binding `protobuf:"bytes,54,rep,name=bindings,proto3" json:"bindings,omitempty"`
+	// List draws a list node's rows from one row template, building only the
+	// rows near the list's visible box. Only a list node holds one.
+	List *List `protobuf:"bytes,55,opt,name=list,proto3" json:"list,omitempty"`
 }
 
 func (x *Node) Reset() {
@@ -1123,6 +1598,13 @@ func (x *Node) GetDropdown() *Dropdown {
 	return nil
 }
 
+func (x *Node) GetRange() *Range {
+	if x, ok := x.GetInput().(*Node_Range); ok {
+		return x.Range
+	}
+	return nil
+}
+
 func (x *Node) GetToken() string {
 	if x != nil {
 		return x.Token
@@ -1200,6 +1682,13 @@ func (x *Node) GetCues() []*Cue {
 	return nil
 }
 
+func (x *Node) GetTimelines() []*Timeline {
+	if x != nil {
+		return x.Timelines
+	}
+	return nil
+}
+
 func (x *Node) GetAbilityBarPresses() bool {
 	if x != nil {
 		return x.AbilityBarPresses
@@ -1235,6 +1724,97 @@ func (x *Node) GetSpeaking() string {
 	return ""
 }
 
+func (x *Node) GetMenu() *Menu {
+	if x != nil {
+		return x.Menu
+	}
+	return nil
+}
+
+func (x *Node) GetDocumentInput() *DocumentInput {
+	if x != nil {
+		return x.DocumentInput
+	}
+	return nil
+}
+
+func (x *Node) GetDocumentText() string {
+	if x != nil {
+		return x.DocumentText
+	}
+	return ""
+}
+
+func (x *Node) GetGameActions() []GameAction {
+	if x != nil {
+		return x.GameActions
+	}
+	return nil
+}
+
+func (x *Node) GetFollowsOverlay() bool {
+	if x != nil {
+		return x.FollowsOverlay
+	}
+	return false
+}
+
+func (x *Node) GetFocusOrder() uint32 {
+	if x != nil {
+		return x.FocusOrder
+	}
+	return 0
+}
+
+func (x *Node) GetInitialFocus() bool {
+	if x != nil {
+		return x.InitialFocus
+	}
+	return false
+}
+
+func (x *Node) GetSubmits() bool {
+	if x != nil {
+		return x.Submits
+	}
+	return false
+}
+
+func (x *Node) GetMeasure() string {
+	if x != nil {
+		return x.Measure
+	}
+	return ""
+}
+
+func (x *Node) GetFrame() Frame {
+	if x != nil {
+		return x.Frame
+	}
+	return Frame_FRAME_SCREEN
+}
+
+func (x *Node) GetFollowsPlacement() bool {
+	if x != nil {
+		return x.FollowsPlacement
+	}
+	return false
+}
+
+func (x *Node) GetBindings() []*Binding {
+	if x != nil {
+		return x.Bindings
+	}
+	return nil
+}
+
+func (x *Node) GetList() *List {
+	if x != nil {
+		return x.List
+	}
+	return nil
+}
+
 type isNode_Input interface {
 	isNode_Input()
 }
@@ -1255,6 +1835,10 @@ type Node_Dropdown struct {
 	Dropdown *Dropdown `protobuf:"bytes,22,opt,name=dropdown,proto3,oneof"`
 }
 
+type Node_Range struct {
+	Range *Range `protobuf:"bytes,53,opt,name=range,proto3,oneof"`
+}
+
 func (*Node_TextEntry) isNode_Input() {}
 
 func (*Node_Slider) isNode_Input() {}
@@ -1262,6 +1846,327 @@ func (*Node_Slider) isNode_Input() {}
 func (*Node_Toggle) isNode_Input() {}
 
 func (*Node_Dropdown) isNode_Input() {}
+
+func (*Node_Range) isNode_Input() {}
+
+// List is a scrolling list of keyed rows, which may hold far more rows than a
+// tree holds nodes. The mod keeps every row in order and sends here only the
+// window of rows the player's renderer asked for with a UiWindowEvent, with
+// the list's total, so the screen carries only the rows near the visible box
+// and the renderer builds a panel only for those. Showing a list, or scrolling
+// it, costs the window and not the list. The list scrolls with the mouse wheel
+// over it.
+//
+// The list takes the keyboard and controller as one panel and holds which
+// row has the focus by key, so the focus stays on its row as rows arrive,
+// leave or move, and passes to the next row, or the one before the last,
+// when its own row leaves. The player chooses the focused row with Enter or
+// the controller's confirm, or any row by clicking it, and the mod hears its
+// key as the list's input. The mod's selected names the row it draws as
+// chosen.
+type List struct {
+	unknownFields []byte
+	// Row is the template each row draws: its nodes, at most 16, with the node
+	// whose id is empty as the row's own panel, whose children name the others
+	// by id. A label's text and a node's variables fill each "{field}" from the
+	// row's fields, and an image that is "{field}" shows that field, which must
+	// name an image from the game's content. A template node is a panel, a
+	// label or an image.
+	Row []*Node `protobuf:"bytes,1,rep,name=row,proto3" json:"row,omitempty"`
+	// RowHeight is each row's height in layout pixels, 1 to 1000.
+	RowHeight float32 `protobuf:"fixed32,2,opt,name=row_height,json=rowHeight,proto3" json:"rowHeight,omitempty"`
+	// First is the place of rows[0] in the whole list, and Total the number of
+	// rows the list holds, at most 20,000.
+	First uint32 `protobuf:"varint,3,opt,name=first,proto3" json:"first,omitempty"`
+	Total uint32 `protobuf:"varint,4,opt,name=total,proto3" json:"total,omitempty"`
+	// Rows holds the rows in the window the renderer asked for, in order: at
+	// most 256, each key distinct.
+	Rows []*Row `protobuf:"bytes,5,rep,name=rows,proto3" json:"rows,omitempty"`
+	// FocusStyle is laid over the focused row's own style, and SelectedStyle
+	// over the selected row's.
+	FocusStyle    *Style `protobuf:"bytes,6,opt,name=focus_style,json=focusStyle,proto3" json:"focusStyle,omitempty"`
+	SelectedStyle *Style `protobuf:"bytes,7,opt,name=selected_style,json=selectedStyle,proto3" json:"selectedStyle,omitempty"`
+	// Selected is the key of the row the mod draws as chosen, or empty when
+	// the list holds no such row.
+	Selected string `protobuf:"bytes,8,opt,name=selected,proto3" json:"selected,omitempty"`
+	// Focus is the key the renderer last said has the focus, and FocusAt its
+	// place in the whole list, unset when the list holds no such row. The
+	// renderer reads them to keep the focus on its row as rows come and go.
+	Focus   string  `protobuf:"bytes,9,opt,name=focus,proto3" json:"focus,omitempty"`
+	FocusAt *uint32 `protobuf:"varint,10,opt,name=focus_at,json=focusAt,proto3,oneof" json:"focusAt,omitempty"`
+}
+
+func (x *List) Reset() {
+	*x = List{}
+}
+
+func (*List) ProtoMessage() {}
+
+func (x *List) GetRow() []*Node {
+	if x != nil {
+		return x.Row
+	}
+	return nil
+}
+
+func (x *List) GetRowHeight() float32 {
+	if x != nil {
+		return x.RowHeight
+	}
+	return 0
+}
+
+func (x *List) GetFirst() uint32 {
+	if x != nil {
+		return x.First
+	}
+	return 0
+}
+
+func (x *List) GetTotal() uint32 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *List) GetRows() []*Row {
+	if x != nil {
+		return x.Rows
+	}
+	return nil
+}
+
+func (x *List) GetFocusStyle() *Style {
+	if x != nil {
+		return x.FocusStyle
+	}
+	return nil
+}
+
+func (x *List) GetSelectedStyle() *Style {
+	if x != nil {
+		return x.SelectedStyle
+	}
+	return nil
+}
+
+func (x *List) GetSelected() string {
+	if x != nil {
+		return x.Selected
+	}
+	return ""
+}
+
+func (x *List) GetFocus() string {
+	if x != nil {
+		return x.Focus
+	}
+	return ""
+}
+
+func (x *List) GetFocusAt() uint32 {
+	if x != nil && x.FocusAt != nil {
+		return *x.FocusAt
+	}
+	return 0
+}
+
+// Row is one row of a list's window, known by its key. The mod orders the
+// rows; the renderer draws them in the order they come.
+type Row struct {
+	unknownFields []byte
+	// Key names the row within its list: one to 64 bytes.
+	Key string `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	// Fields hold the values the row's template shows, at most 16, by name.
+	Fields map[string]string `protobuf:"bytes,4,rep,name=fields,proto3" json:"fields,omitempty" protobuf_key:"bytes,1,opt,name=key,proto3" protobuf_val:"bytes,2,opt,name=value,proto3"`
+}
+
+func (x *Row) Reset() {
+	*x = Row{}
+}
+
+func (*Row) ProtoMessage() {}
+
+func (x *Row) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *Row) GetFields() map[string]string {
+	if x != nil {
+		return x.Fields
+	}
+	return nil
+}
+
+// UiWindowEvent is the run of a list's rows a player's renderer asks for:
+// those near the list's visible box, which it draws as the player scrolls.
+// The mod answers by drawing the list with that window's rows. A list the
+// renderer has not asked about yet shows its first 50 rows.
+type UiWindowEvent struct {
+	unknownFields []byte
+	// Player is the player whose screen this is.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Node is the list node's id.
+	Node string `protobuf:"bytes,2,opt,name=node,proto3" json:"node,omitempty"`
+	// First is the place of the first row, and count the number of rows, at
+	// most 256.
+	First uint32 `protobuf:"varint,3,opt,name=first,proto3" json:"first,omitempty"`
+	Count uint32 `protobuf:"varint,4,opt,name=count,proto3" json:"count,omitempty"`
+	// Focus is the key of the row that has the focus, or empty for none.
+	Focus string `protobuf:"bytes,5,opt,name=focus,proto3" json:"focus,omitempty"`
+}
+
+func (x *UiWindowEvent) Reset() {
+	*x = UiWindowEvent{}
+}
+
+func (*UiWindowEvent) ProtoMessage() {}
+
+func (x *UiWindowEvent) GetPlayer() int32 {
+	if x != nil {
+		return x.Player
+	}
+	return 0
+}
+
+func (x *UiWindowEvent) GetNode() string {
+	if x != nil {
+		return x.Node
+	}
+	return ""
+}
+
+func (x *UiWindowEvent) GetFirst() uint32 {
+	if x != nil {
+		return x.First
+	}
+	return 0
+}
+
+func (x *UiWindowEvent) GetCount() uint32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+func (x *UiWindowEvent) GetFocus() string {
+	if x != nil {
+		return x.Focus
+	}
+	return ""
+}
+
+// Binding sets parts of one panel of a layout. A property the binding leaves
+// unset keeps the author's value, and one it stops setting returns to it. The
+// renderer looks the panel up only within the layout's own panel, so a
+// binding reaches no other mod's panels and none of the game's. A panel the
+// layout lacks leaves that binding undrawn, which the renderer logs once, and
+// the rest drawn. When the game builds the layout again, the renderer finds
+// the panels again and applies every binding.
+type Binding struct {
+	unknownFields []byte
+	// Panel is the panel's id in the layout: one to 64 letters, digits, '_',
+	// '-' and '.'.
+	Panel string `protobuf:"bytes,1,opt,name=panel,proto3" json:"panel,omitempty"`
+	// Text is a label's words, at most 1024 bytes.
+	Text *string `protobuf:"bytes,2,opt,name=text,proto3,oneof" json:"text,omitempty"`
+	// Visible shows or hides the panel.
+	Visible *bool `protobuf:"varint,3,opt,name=visible,proto3,oneof" json:"visible,omitempty"`
+	// Press makes the panel's press reach the mod as a press of the layout
+	// node, as a layout's script sends one, with the panel's id as its action
+	// and no payload. A layout that holds any binding takes presses only from
+	// the bindings that press, so a press of a panel the mod no longer binds is
+	// refused, and so is one its script sends.
+	Press bool `protobuf:"varint,4,opt,name=press,proto3" json:"press,omitempty"`
+	// Token is localized text, as a label's token is: '#' then letters, digits,
+	// '_', '-' and '.', shown in the player's language in place of text.
+	Token *string `protobuf:"bytes,5,opt,name=token,proto3,oneof" json:"token,omitempty"`
+	// Variables fill the token's {s:name} places, as a label's do.
+	Variables map[string]string `protobuf:"bytes,6,rep,name=variables,proto3" json:"variables,omitempty" protobuf_key:"bytes,1,opt,name=key,proto3" protobuf_val:"bytes,2,opt,name=value,proto3"`
+	// Classes are added to the panel's own, for the layout's sheets to style.
+	Classes []string `protobuf:"bytes,7,rep,name=classes,proto3" json:"classes,omitempty"`
+	// Style is written over the panel's inline style, property by property, as
+	// a node's style is; a property it stops setting goes back to the author's.
+	Style *Style `protobuf:"bytes,8,opt,name=style,proto3" json:"style,omitempty"`
+	// Image is a path in the game's content the panel shows, as an image
+	// node's is. The game cannot read a panel's image back, so the last image a
+	// binding set stays until the layout loads again.
+	Image *string `protobuf:"bytes,9,opt,name=image,proto3,oneof" json:"image,omitempty"`
+}
+
+func (x *Binding) Reset() {
+	*x = Binding{}
+}
+
+func (*Binding) ProtoMessage() {}
+
+func (x *Binding) GetPanel() string {
+	if x != nil {
+		return x.Panel
+	}
+	return ""
+}
+
+func (x *Binding) GetText() string {
+	if x != nil && x.Text != nil {
+		return *x.Text
+	}
+	return ""
+}
+
+func (x *Binding) GetVisible() bool {
+	if x != nil && x.Visible != nil {
+		return *x.Visible
+	}
+	return false
+}
+
+func (x *Binding) GetPress() bool {
+	if x != nil {
+		return x.Press
+	}
+	return false
+}
+
+func (x *Binding) GetToken() string {
+	if x != nil && x.Token != nil {
+		return *x.Token
+	}
+	return ""
+}
+
+func (x *Binding) GetVariables() map[string]string {
+	if x != nil {
+		return x.Variables
+	}
+	return nil
+}
+
+func (x *Binding) GetClasses() []string {
+	if x != nil {
+		return x.Classes
+	}
+	return nil
+}
+
+func (x *Binding) GetStyle() *Style {
+	if x != nil {
+		return x.Style
+	}
+	return nil
+}
+
+func (x *Binding) GetImage() string {
+	if x != nil && x.Image != nil {
+		return *x.Image
+	}
+	return ""
+}
 
 // Clock is a time a label counts in the player's game.
 type Clock struct {
@@ -1435,11 +2340,6 @@ type Cue struct {
 	// Seconds cuts the sound after that long, keeping only its start; zero
 	// plays it out.
 	Seconds float32 `protobuf:"fixed32,3,opt,name=seconds,proto3" json:"seconds,omitempty"`
-	// Delay is how long the renderer waits before it plays the sound, in
-	// seconds, so a mod times a run of sounds, such as a wheel's ticks, in one
-	// draw. A cue whose mod leaves or clears its interface before then does
-	// not play.
-	Delay float32 `protobuf:"fixed32,4,opt,name=delay,proto3" json:"delay,omitempty"`
 }
 
 func (x *Cue) Reset() {
@@ -1469,9 +2369,218 @@ func (x *Cue) GetSeconds() float32 {
 	return 0
 }
 
-func (x *Cue) GetDelay() float32 {
+// Timeline is a timed presentation: steps at times from its start that
+// change named nodes' looks and play sounds, on one clock. A finished
+// timeline keeps its last looks until the mod starts it again or cancels it
+// by dropping it, which clears its looks and plays nothing more. A
+// renderer that first sees a run already under way, such as one that
+// reloads, joins it at its end: it shows the last looks and plays no sound.
+type Timeline struct {
+	unknownFields []byte
+	// Id names the timeline among the root's.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Run counts the mod's starts of the timeline: a rise starts it again from
+	// its start, clearing the looks the last run gave.
+	Run uint32 `protobuf:"varint,2,opt,name=run,proto3" json:"run,omitempty"`
+	// Clock is the clock the steps' times run on.
+	Clock TimelineClock `protobuf:"varint,4,opt,name=clock,proto3" json:"clock,omitempty"`
+	// Steps are the timeline's steps, in any order.
+	Steps []*TimelineStep `protobuf:"bytes,5,rep,name=steps,proto3" json:"steps,omitempty"`
+}
+
+func (x *Timeline) Reset() {
+	*x = Timeline{}
+}
+
+func (*Timeline) ProtoMessage() {}
+
+func (x *Timeline) GetId() string {
 	if x != nil {
-		return x.Delay
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Timeline) GetRun() uint32 {
+	if x != nil {
+		return x.Run
+	}
+	return 0
+}
+
+func (x *Timeline) GetClock() TimelineClock {
+	if x != nil {
+		return x.Clock
+	}
+	return TimelineClock_TIMELINE_CLOCK_WALL
+}
+
+func (x *Timeline) GetSteps() []*TimelineStep {
+	if x != nil {
+		return x.Steps
+	}
+	return nil
+}
+
+// TimelineStep is one moment of a timeline.
+type TimelineStep struct {
+	unknownFields []byte
+	// At is the step's time from the timeline's start, in seconds, 0 to 60.
+	At float32 `protobuf:"fixed32,1,opt,name=at,proto3" json:"at,omitempty"`
+	// Measure names the nodes whose look the step sets by their measure, each
+	// node of that name taking it, or nothing for a step that only plays a
+	// sound.
+	Measure string `protobuf:"bytes,2,opt,name=measure,proto3" json:"measure,omitempty"`
+	// Classes and Style are the nodes' look from this step on: classes added
+	// to their own and a style laid over their own, replacing the look an
+	// earlier step gave them. A style change eases by the node's transition. As with
+	// hover, the style sets only the properties that a node's own style sets
+	// or that have a resting value to return to when the look ends.
+	Classes []string `protobuf:"bytes,3,rep,name=classes,proto3" json:"classes,omitempty"`
+	Style   *Style   `protobuf:"bytes,4,opt,name=style,proto3" json:"style,omitempty"`
+	// Sound is a game sound event to play at the step, named as Node's sound
+	// is, cut after seconds unless seconds is zero.
+	Sound   string  `protobuf:"bytes,5,opt,name=sound,proto3" json:"sound,omitempty"`
+	Seconds float32 `protobuf:"fixed32,6,opt,name=seconds,proto3" json:"seconds,omitempty"`
+}
+
+func (x *TimelineStep) Reset() {
+	*x = TimelineStep{}
+}
+
+func (*TimelineStep) ProtoMessage() {}
+
+func (x *TimelineStep) GetAt() float32 {
+	if x != nil {
+		return x.At
+	}
+	return 0
+}
+
+func (x *TimelineStep) GetMeasure() string {
+	if x != nil {
+		return x.Measure
+	}
+	return ""
+}
+
+func (x *TimelineStep) GetClasses() []string {
+	if x != nil {
+		return x.Classes
+	}
+	return nil
+}
+
+func (x *TimelineStep) GetStyle() *Style {
+	if x != nil {
+		return x.Style
+	}
+	return nil
+}
+
+func (x *TimelineStep) GetSound() string {
+	if x != nil {
+		return x.Sound
+	}
+	return ""
+}
+
+func (x *TimelineStep) GetSeconds() float32 {
+	if x != nil {
+		return x.Seconds
+	}
+	return 0
+}
+
+// Menu defines a local surface, not a stream of key events for the mod.
+type Menu struct {
+	unknownFields []byte
+	// Mode selects what the scoreboard input does.
+	Mode MenuMode `protobuf:"varint,1,opt,name=mode,proto3" json:"mode,omitempty"`
+	// OpenLabel names the optional opener shown while the children are hidden.
+	OpenLabel string `protobuf:"bytes,2,opt,name=open_label,json=openLabel,proto3" json:"openLabel,omitempty"`
+	// OpenRequest opens once when it advances within this surface's lifetime.
+	// A request the stock interface or another open menu blocks waits, and
+	// opens once nothing blocks it, unless the menu is gone by then. One
+	// request waits at a time: within a mod the higher priority, otherwise the
+	// newer.
+	OpenRequest uint32 `protobuf:"varint,3,opt,name=open_request,json=openRequest,proto3" json:"openRequest,omitempty"`
+	// Priority orders this mod's own menus: a request waits while the mod's
+	// open menu has a higher priority, and otherwise replaces it. Another mod's
+	// open menu always keeps a request waiting, and the stock interface always
+	// wins.
+	Priority int32 `protobuf:"varint,4,opt,name=priority,proto3" json:"priority,omitempty"`
+}
+
+func (x *Menu) Reset() {
+	*x = Menu{}
+}
+
+func (*Menu) ProtoMessage() {}
+
+func (x *Menu) GetMode() MenuMode {
+	if x != nil {
+		return x.Mode
+	}
+	return MenuMode_MENU_MODE_MANUAL
+}
+
+func (x *Menu) GetOpenLabel() string {
+	if x != nil {
+		return x.OpenLabel
+	}
+	return ""
+}
+
+func (x *Menu) GetOpenRequest() uint32 {
+	if x != nil {
+		return x.OpenRequest
+	}
+	return 0
+}
+
+func (x *Menu) GetPriority() int32 {
+	if x != nil {
+		return x.Priority
+	}
+	return 0
+}
+
+// DocumentInput presents an initially empty, multiline draft and a submit button.
+type DocumentInput struct {
+	unknownFields []byte
+	// Placeholder is shown when the draft is empty.
+	Placeholder string `protobuf:"bytes,1,opt,name=placeholder,proto3" json:"placeholder,omitempty"`
+	// SubmitLabel names the submit button; empty means "Submit".
+	SubmitLabel string `protobuf:"bytes,2,opt,name=submit_label,json=submitLabel,proto3" json:"submitLabel,omitempty"`
+	// Control identifies the current player and form lifetime. The host sets it
+	// on accepted trees, never taking a value written by a mod.
+	Control uint64 `protobuf:"varint,3,opt,name=control,proto3" json:"control,omitempty"`
+}
+
+func (x *DocumentInput) Reset() {
+	*x = DocumentInput{}
+}
+
+func (*DocumentInput) ProtoMessage() {}
+
+func (x *DocumentInput) GetPlaceholder() string {
+	if x != nil {
+		return x.Placeholder
+	}
+	return ""
+}
+
+func (x *DocumentInput) GetSubmitLabel() string {
+	if x != nil {
+		return x.SubmitLabel
+	}
+	return ""
+}
+
+func (x *DocumentInput) GetControl() uint64 {
+	if x != nil {
+		return x.Control
 	}
 	return 0
 }
@@ -1647,6 +2756,133 @@ func (x *Dropdown) GetSelected() uint32 {
 		return x.Selected
 	}
 	return 0
+}
+
+// Range is a track with several handles the player drags along it, such as
+// a minimum, a favored value and a maximum. The handles share the track's
+// bounds and step and keep their order: a handle stops at its neighbors.
+// While the player holds a handle the renderer moves it, and a redraw leaves
+// it alone; the mod hears the handles move as they go and where every handle
+// ended up when the player lets go, and a cancelled hold puts the handles
+// back.
+type Range struct {
+	unknownFields []byte
+	// Handles are the track's handles in order along it, one to eight, each
+	// at least the one before.
+	Handles []*RangeHandle `protobuf:"bytes,1,rep,name=handles,proto3" json:"handles,omitempty"`
+	// Min and Max bound every handle; a max no greater than min means 0 to 1.
+	Min float32 `protobuf:"fixed32,2,opt,name=min,proto3" json:"min,omitempty"`
+	Max float32 `protobuf:"fixed32,3,opt,name=max,proto3" json:"max,omitempty"`
+	// Step is the distance between the values a handle stops at; zero lets it
+	// stop anywhere.
+	Step float32 `protobuf:"fixed32,4,opt,name=step,proto3" json:"step,omitempty"`
+}
+
+func (x *Range) Reset() {
+	*x = Range{}
+}
+
+func (*Range) ProtoMessage() {}
+
+func (x *Range) GetHandles() []*RangeHandle {
+	if x != nil {
+		return x.Handles
+	}
+	return nil
+}
+
+func (x *Range) GetMin() float32 {
+	if x != nil {
+		return x.Min
+	}
+	return 0
+}
+
+func (x *Range) GetMax() float32 {
+	if x != nil {
+		return x.Max
+	}
+	return 0
+}
+
+func (x *Range) GetStep() float32 {
+	if x != nil {
+		return x.Step
+	}
+	return 0
+}
+
+// RangeHandle is one handle of a range.
+type RangeHandle struct {
+	unknownFields []byte
+	// Name names the handle in the events the mod hears: one to 64 letters,
+	// digits, '_', '-' and '.', unique within the range.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Value is the number the handle holds.
+	Value float32 `protobuf:"fixed32,2,opt,name=value,proto3" json:"value,omitempty"`
+}
+
+func (x *RangeHandle) Reset() {
+	*x = RangeHandle{}
+}
+
+func (*RangeHandle) ProtoMessage() {}
+
+func (x *RangeHandle) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *RangeHandle) GetValue() float32 {
+	if x != nil {
+		return x.Value
+	}
+	return 0
+}
+
+// RangeEvent reports the player's hold on one handle of a range.
+type RangeEvent struct {
+	unknownFields []byte
+	// Phase is PRESSED as the player takes the handle, MOVED as it goes,
+	// RELEASED as they let go, and CANCELLED when a stock overlay or the
+	// menu's closing ended the hold, which puts the handles back where they
+	// were, so a mod showing the moves shows its own values again.
+	Phase ActionPhase `protobuf:"varint,1,opt,name=phase,proto3" json:"phase,omitempty"`
+	// Handle is the name of the handle the player holds.
+	Handle string `protobuf:"bytes,2,opt,name=handle,proto3" json:"handle,omitempty"`
+	// Values are every handle's value in order, on a move or a release: the
+	// host clamps each to the range and its step, and refuses values out of
+	// order.
+	Values []float32 `protobuf:"fixed32,3,rep,packed,name=values,proto3" json:"values,omitempty"`
+}
+
+func (x *RangeEvent) Reset() {
+	*x = RangeEvent{}
+}
+
+func (*RangeEvent) ProtoMessage() {}
+
+func (x *RangeEvent) GetPhase() ActionPhase {
+	if x != nil {
+		return x.Phase
+	}
+	return ActionPhase_ACTION_PHASE_UNKNOWN
+}
+
+func (x *RangeEvent) GetHandle() string {
+	if x != nil {
+		return x.Handle
+	}
+	return ""
+}
+
+func (x *RangeEvent) GetValues() []float32 {
+	if x != nil {
+		return x.Values
+	}
+	return nil
 }
 
 // Cycle alternates a node between its style and another, easing each way.
@@ -2868,6 +4104,9 @@ type Screen struct {
 	unknownFields []byte
 	// Trees holds one tree per mod that shows this player anything.
 	Trees []*Tree `protobuf:"bytes,1,rep,name=trees,proto3" json:"trees,omitempty"`
+	// Paused is true while the game is paused, which holds every timeline on
+	// the game's clock.
+	Paused bool `protobuf:"varint,2,opt,name=paused,proto3" json:"paused,omitempty"`
 }
 
 func (x *Screen) Reset() {
@@ -2881,6 +4120,13 @@ func (x *Screen) GetTrees() []*Tree {
 		return x.Trees
 	}
 	return nil
+}
+
+func (x *Screen) GetPaused() bool {
+	if x != nil {
+		return x.Paused
+	}
+	return false
 }
 
 // UiPressEvent reports a press on a button in a player's interface, or a
@@ -2950,6 +4196,8 @@ type UiInputEvent struct {
 	//	*UiInputEvent_On
 	//	*UiInputEvent_Choice
 	//	*UiInputEvent_Wheel
+	//	*UiInputEvent_Range
+	//	*UiInputEvent_Row
 	Value isUiInputEvent_Value `protobuf_oneof:"value"`
 }
 
@@ -3015,6 +4263,20 @@ func (x *UiInputEvent) GetWheel() *Wheel {
 	return nil
 }
 
+func (x *UiInputEvent) GetRange() *RangeEvent {
+	if x, ok := x.GetValue().(*UiInputEvent_Range); ok {
+		return x.Range
+	}
+	return nil
+}
+
+func (x *UiInputEvent) GetRow() string {
+	if x, ok := x.GetValue().(*UiInputEvent_Row); ok {
+		return x.Row
+	}
+	return ""
+}
+
 type isUiInputEvent_Value interface {
 	isUiInputEvent_Value()
 }
@@ -3044,6 +4306,16 @@ type UiInputEvent_Wheel struct {
 	Wheel *Wheel `protobuf:"bytes,7,opt,name=wheel,proto3,oneof"`
 }
 
+type UiInputEvent_Range struct {
+	// Range is the player's hold on a handle of a range.
+	Range *RangeEvent `protobuf:"bytes,8,opt,name=range,proto3,oneof"`
+}
+
+type UiInputEvent_Row struct {
+	// Row is the key of the row the player chose in a list.
+	Row string `protobuf:"bytes,9,opt,name=row,proto3,oneof"`
+}
+
 func (*UiInputEvent_Text) isUiInputEvent_Value() {}
 
 func (*UiInputEvent_Number) isUiInputEvent_Value() {}
@@ -3053,6 +4325,324 @@ func (*UiInputEvent_On) isUiInputEvent_Value() {}
 func (*UiInputEvent_Choice) isUiInputEvent_Value() {}
 
 func (*UiInputEvent_Wheel) isUiInputEvent_Value() {}
+
+func (*UiInputEvent_Range) isUiInputEvent_Value() {}
+
+func (*UiInputEvent_Row) isUiInputEvent_Value() {}
+
+// UiDocumentEvent ends one submission from a player's document input: the
+// whole document, or why it did not arrive.
+type UiDocumentEvent struct {
+	unknownFields []byte
+	// Player is the player who submitted.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Node is the id of the document input.
+	Node string `protobuf:"bytes,2,opt,name=node,proto3" json:"node,omitempty"`
+	// Result is the submission's outcome.
+	//
+	// Types that are assignable to Result:
+	//	*UiDocumentEvent_Delivered
+	//	*UiDocumentEvent_Failed
+	Result isUiDocumentEvent_Result `protobuf_oneof:"result"`
+}
+
+func (x *UiDocumentEvent) Reset() {
+	*x = UiDocumentEvent{}
+}
+
+func (*UiDocumentEvent) ProtoMessage() {}
+
+func (x *UiDocumentEvent) GetPlayer() int32 {
+	if x != nil {
+		return x.Player
+	}
+	return 0
+}
+
+func (x *UiDocumentEvent) GetNode() string {
+	if x != nil {
+		return x.Node
+	}
+	return ""
+}
+
+func (m *UiDocumentEvent) GetResult() isUiDocumentEvent_Result {
+	if m != nil {
+		return m.Result
+	}
+	return nil
+}
+
+func (x *UiDocumentEvent) GetDelivered() *DocumentDelivered {
+	if x, ok := x.GetResult().(*UiDocumentEvent_Delivered); ok {
+		return x.Delivered
+	}
+	return nil
+}
+
+func (x *UiDocumentEvent) GetFailed() *DocumentFailed {
+	if x, ok := x.GetResult().(*UiDocumentEvent_Failed); ok {
+		return x.Failed
+	}
+	return nil
+}
+
+type isUiDocumentEvent_Result interface {
+	isUiDocumentEvent_Result()
+}
+
+type UiDocumentEvent_Delivered struct {
+	// Delivered holds the whole document.
+	Delivered *DocumentDelivered `protobuf:"bytes,3,opt,name=delivered,proto3,oneof"`
+}
+
+type UiDocumentEvent_Failed struct {
+	// Failed says why the document did not arrive. The player can submit
+	// again.
+	Failed *DocumentFailed `protobuf:"bytes,4,opt,name=failed,proto3,oneof"`
+}
+
+func (*UiDocumentEvent_Delivered) isUiDocumentEvent_Result() {}
+
+func (*UiDocumentEvent_Failed) isUiDocumentEvent_Result() {}
+
+// DocumentDelivered is a submission that arrived whole.
+type DocumentDelivered struct {
+	unknownFields []byte
+	// Text is the document the player submitted, at most 262,144 UTF-8 bytes.
+	Text string `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+}
+
+func (x *DocumentDelivered) Reset() {
+	*x = DocumentDelivered{}
+}
+
+func (*DocumentDelivered) ProtoMessage() {}
+
+func (x *DocumentDelivered) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+// DocumentFailed is a submission that ended without its document.
+type DocumentFailed struct {
+	unknownFields []byte
+	// Reason says why it ended.
+	Reason DocumentFailure `protobuf:"varint,1,opt,name=reason,proto3" json:"reason,omitempty"`
+}
+
+func (x *DocumentFailed) Reset() {
+	*x = DocumentFailed{}
+}
+
+func (*DocumentFailed) ProtoMessage() {}
+
+func (x *DocumentFailed) GetReason() DocumentFailure {
+	if x != nil {
+		return x.Reason
+	}
+	return DocumentFailure_DOCUMENT_FAILURE_UNKNOWN
+}
+
+// UiActionEvent reports one phase of a game action the mod's root follows.
+// Each press reaches the mod once as pressed, then once as released or
+// cancelled.
+type UiActionEvent struct {
+	unknownFields []byte
+	// Player is the player who pressed.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Action is the game action.
+	Action GameAction `protobuf:"varint,2,opt,name=action,proto3" json:"action,omitempty"`
+	// Phase is where the press stands.
+	Phase ActionPhase `protobuf:"varint,3,opt,name=phase,proto3" json:"phase,omitempty"`
+}
+
+func (x *UiActionEvent) Reset() {
+	*x = UiActionEvent{}
+}
+
+func (*UiActionEvent) ProtoMessage() {}
+
+func (x *UiActionEvent) GetPlayer() int32 {
+	if x != nil {
+		return x.Player
+	}
+	return 0
+}
+
+func (x *UiActionEvent) GetAction() GameAction {
+	if x != nil {
+		return x.Action
+	}
+	return GameAction_GAME_ACTION_UNKNOWN
+}
+
+func (x *UiActionEvent) GetPhase() ActionPhase {
+	if x != nil {
+		return x.Phase
+	}
+	return ActionPhase_ACTION_PHASE_UNKNOWN
+}
+
+// UiOverlayEvent reports the stock overlay that now holds a player's input,
+// to a mod whose root follows overlays.
+type UiOverlayEvent struct {
+	unknownFields []byte
+	// Player is the player whose input moved.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Overlay is the overlay that holds it, or OVERLAY_NONE.
+	Overlay Overlay `protobuf:"varint,2,opt,name=overlay,proto3" json:"overlay,omitempty"`
+}
+
+func (x *UiOverlayEvent) Reset() {
+	*x = UiOverlayEvent{}
+}
+
+func (*UiOverlayEvent) ProtoMessage() {}
+
+func (x *UiOverlayEvent) GetPlayer() int32 {
+	if x != nil {
+		return x.Player
+	}
+	return 0
+}
+
+func (x *UiOverlayEvent) GetOverlay() Overlay {
+	if x != nil {
+		return x.Overlay
+	}
+	return Overlay_OVERLAY_NONE
+}
+
+// Bounds is a box on a player's screen in layout units, the units of a
+// style's pixels, measured from the screen's top left corner. The screen is
+// 1080 layout units tall at every resolution.
+type Bounds struct {
+	unknownFields []byte
+	// X is the box's left edge.
+	X int32 `protobuf:"varint,1,opt,name=x,proto3" json:"x,omitempty"`
+	// Y is the box's top edge.
+	Y int32 `protobuf:"varint,2,opt,name=y,proto3" json:"y,omitempty"`
+	// Width is the box's width.
+	Width int32 `protobuf:"varint,3,opt,name=width,proto3" json:"width,omitempty"`
+	// Height is the box's height.
+	Height int32 `protobuf:"varint,4,opt,name=height,proto3" json:"height,omitempty"`
+}
+
+func (x *Bounds) Reset() {
+	*x = Bounds{}
+}
+
+func (*Bounds) ProtoMessage() {}
+
+func (x *Bounds) GetX() int32 {
+	if x != nil {
+		return x.X
+	}
+	return 0
+}
+
+func (x *Bounds) GetY() int32 {
+	if x != nil {
+		return x.Y
+	}
+	return 0
+}
+
+func (x *Bounds) GetWidth() int32 {
+	if x != nil {
+		return x.Width
+	}
+	return 0
+}
+
+func (x *Bounds) GetHeight() int32 {
+	if x != nil {
+		return x.Height
+	}
+	return 0
+}
+
+// UiPlacementEvent reports where a player's screen places a mod's
+// interface, to a mod whose root follows placement. Each event holds the
+// whole placement.
+type UiPlacementEvent struct {
+	unknownFields []byte
+	// Player is the player whose screen this is.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Screen is the whole screen, at the origin.
+	Screen *Bounds `protobuf:"bytes,2,opt,name=screen,proto3" json:"screen,omitempty"`
+	// Hud is the frame the game lays its own HUD out in.
+	Hud *Bounds `protobuf:"bytes,3,opt,name=hud,proto3" json:"hud,omitempty"`
+	// Measured holds the bounds of each node the tree names with measure,
+	// once the renderer has laid it out, in the order of their names.
+	Measured []*Measured `protobuf:"bytes,4,rep,name=measured,proto3" json:"measured,omitempty"`
+}
+
+func (x *UiPlacementEvent) Reset() {
+	*x = UiPlacementEvent{}
+}
+
+func (*UiPlacementEvent) ProtoMessage() {}
+
+func (x *UiPlacementEvent) GetPlayer() int32 {
+	if x != nil {
+		return x.Player
+	}
+	return 0
+}
+
+func (x *UiPlacementEvent) GetScreen() *Bounds {
+	if x != nil {
+		return x.Screen
+	}
+	return nil
+}
+
+func (x *UiPlacementEvent) GetHud() *Bounds {
+	if x != nil {
+		return x.Hud
+	}
+	return nil
+}
+
+func (x *UiPlacementEvent) GetMeasured() []*Measured {
+	if x != nil {
+		return x.Measured
+	}
+	return nil
+}
+
+// Measured is the bounds of the node a tree names with measure.
+type Measured struct {
+	unknownFields []byte
+	// Name is the node's measure.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Bounds is where the screen laid the node out.
+	Bounds *Bounds `protobuf:"bytes,2,opt,name=bounds,proto3" json:"bounds,omitempty"`
+}
+
+func (x *Measured) Reset() {
+	*x = Measured{}
+}
+
+func (*Measured) ProtoMessage() {}
+
+func (x *Measured) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Measured) GetBounds() *Bounds {
+	if x != nil {
+		return x.Bounds
+	}
+	return nil
+}
 
 // UiRequest changes the interface the mod shows one player.
 type UiRequest struct {
@@ -3108,6 +4698,58 @@ func (x *Node_VariablesEntry) GetValue() string {
 	return ""
 }
 
+type Row_FieldsEntry struct {
+	unknownFields []byte
+	Key           string `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	Value         string `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+}
+
+func (x *Row_FieldsEntry) Reset() {
+	*x = Row_FieldsEntry{}
+}
+
+func (*Row_FieldsEntry) ProtoMessage() {}
+
+func (x *Row_FieldsEntry) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *Row_FieldsEntry) GetValue() string {
+	if x != nil {
+		return x.Value
+	}
+	return ""
+}
+
+type Binding_VariablesEntry struct {
+	unknownFields []byte
+	Key           string `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	Value         string `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+}
+
+func (x *Binding_VariablesEntry) Reset() {
+	*x = Binding_VariablesEntry{}
+}
+
+func (*Binding_VariablesEntry) ProtoMessage() {}
+
+func (x *Binding_VariablesEntry) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *Binding_VariablesEntry) GetValue() string {
+	if x != nil {
+		return x.Value
+	}
+	return ""
+}
+
 func (m *Node) CloneVT() *Node {
 	if m == nil {
 		return (*Node)(nil)
@@ -3137,6 +4779,14 @@ func (m *Node) CloneVT() *Node {
 	r.AbilityBarPresses = m.AbilityBarPresses
 	r.HideInChat = m.HideInChat
 	r.Speaking = m.Speaking
+	r.DocumentText = m.DocumentText
+	r.FollowsOverlay = m.FollowsOverlay
+	r.FocusOrder = m.FocusOrder
+	r.InitialFocus = m.InitialFocus
+	r.Submits = m.Submits
+	r.Measure = m.Measure
+	r.Frame = m.Frame
+	r.FollowsPlacement = m.FollowsPlacement
 	r.Children = protobuf_go_lite.CloneSlice(m.Children)
 	r.Style = protobuf_go_lite.CloneVTValue(m.Style)
 	r.HideHud = protobuf_go_lite.CloneSlice(m.HideHud)
@@ -3151,8 +4801,14 @@ func (m *Node) CloneVT() *Node {
 	r.Classes = protobuf_go_lite.CloneSlice(m.Classes)
 	r.Sheets = protobuf_go_lite.CloneSlice(m.Sheets)
 	r.Cues = protobuf_go_lite.CloneVTSlice(m.Cues)
+	r.Timelines = protobuf_go_lite.CloneVTSlice(m.Timelines)
 	r.AbilityDisplay = protobuf_go_lite.CloneVTSlice(m.AbilityDisplay)
 	r.Clock = protobuf_go_lite.CloneVTValue(m.Clock)
+	r.Menu = protobuf_go_lite.CloneVTValue(m.Menu)
+	r.DocumentInput = protobuf_go_lite.CloneVTValue(m.DocumentInput)
+	r.GameActions = protobuf_go_lite.CloneSlice(m.GameActions)
+	r.Bindings = protobuf_go_lite.CloneVTSlice(m.Bindings)
+	r.List = protobuf_go_lite.CloneVTValue(m.List)
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = slices.Clone(m.unknownFields)
 	}
@@ -3212,6 +4868,105 @@ func (m *Node_Dropdown) CloneVT() *Node_Dropdown {
 }
 
 func (m *Node_Dropdown) CloneOneofVT() isNode_Input {
+	return m.CloneVT()
+}
+
+func (m *Node_Range) CloneVT() *Node_Range {
+	if m == nil {
+		return (*Node_Range)(nil)
+	}
+	r := new(Node_Range)
+	r.Range = protobuf_go_lite.CloneVTValue(m.Range)
+	return r
+}
+
+func (m *Node_Range) CloneOneofVT() isNode_Input {
+	return m.CloneVT()
+}
+
+func (m *List) CloneVT() *List {
+	if m == nil {
+		return (*List)(nil)
+	}
+	r := new(List)
+	r.RowHeight = m.RowHeight
+	r.First = m.First
+	r.Total = m.Total
+	r.Selected = m.Selected
+	r.Focus = m.Focus
+	r.Row = protobuf_go_lite.CloneVTSlice(m.Row)
+	r.Rows = protobuf_go_lite.CloneVTSlice(m.Rows)
+	r.FocusStyle = protobuf_go_lite.CloneVTValue(m.FocusStyle)
+	r.SelectedStyle = protobuf_go_lite.CloneVTValue(m.SelectedStyle)
+	r.FocusAt = protobuf_go_lite.ClonePtr(m.FocusAt)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *List) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *Row) CloneVT() *Row {
+	if m == nil {
+		return (*Row)(nil)
+	}
+	r := new(Row)
+	r.Key = m.Key
+	r.Fields = protobuf_go_lite.CloneMap(m.Fields)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *Row) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *UiWindowEvent) CloneVT() *UiWindowEvent {
+	if m == nil {
+		return (*UiWindowEvent)(nil)
+	}
+	r := new(UiWindowEvent)
+	r.Player = m.Player
+	r.Node = m.Node
+	r.First = m.First
+	r.Count = m.Count
+	r.Focus = m.Focus
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *UiWindowEvent) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *Binding) CloneVT() *Binding {
+	if m == nil {
+		return (*Binding)(nil)
+	}
+	r := new(Binding)
+	r.Panel = m.Panel
+	r.Press = m.Press
+	r.Text = protobuf_go_lite.ClonePtr(m.Text)
+	r.Visible = protobuf_go_lite.ClonePtr(m.Visible)
+	r.Token = protobuf_go_lite.ClonePtr(m.Token)
+	r.Variables = protobuf_go_lite.CloneMap(m.Variables)
+	r.Classes = protobuf_go_lite.CloneSlice(m.Classes)
+	r.Style = protobuf_go_lite.CloneVTValue(m.Style)
+	r.Image = protobuf_go_lite.ClonePtr(m.Image)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *Binding) CloneMessageVT() protobuf_go_lite.CloneMessage {
 	return m.CloneVT()
 }
 
@@ -3281,7 +5036,6 @@ func (m *Cue) CloneVT() *Cue {
 	r.Number = m.Number
 	r.Sound = m.Sound
 	r.Seconds = m.Seconds
-	r.Delay = m.Delay
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = slices.Clone(m.unknownFields)
 	}
@@ -3289,6 +5043,83 @@ func (m *Cue) CloneVT() *Cue {
 }
 
 func (m *Cue) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *Timeline) CloneVT() *Timeline {
+	if m == nil {
+		return (*Timeline)(nil)
+	}
+	r := new(Timeline)
+	r.Id = m.Id
+	r.Run = m.Run
+	r.Clock = m.Clock
+	r.Steps = protobuf_go_lite.CloneVTSlice(m.Steps)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *Timeline) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *TimelineStep) CloneVT() *TimelineStep {
+	if m == nil {
+		return (*TimelineStep)(nil)
+	}
+	r := new(TimelineStep)
+	r.At = m.At
+	r.Measure = m.Measure
+	r.Sound = m.Sound
+	r.Seconds = m.Seconds
+	r.Classes = protobuf_go_lite.CloneSlice(m.Classes)
+	r.Style = protobuf_go_lite.CloneVTValue(m.Style)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *TimelineStep) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *Menu) CloneVT() *Menu {
+	if m == nil {
+		return (*Menu)(nil)
+	}
+	r := new(Menu)
+	r.Mode = m.Mode
+	r.OpenLabel = m.OpenLabel
+	r.OpenRequest = m.OpenRequest
+	r.Priority = m.Priority
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *Menu) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *DocumentInput) CloneVT() *DocumentInput {
+	if m == nil {
+		return (*DocumentInput)(nil)
+	}
+	r := new(DocumentInput)
+	r.Placeholder = m.Placeholder
+	r.SubmitLabel = m.SubmitLabel
+	r.Control = m.Control
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *DocumentInput) CloneMessageVT() protobuf_go_lite.CloneMessage {
 	return m.CloneVT()
 }
 
@@ -3377,6 +5208,60 @@ func (m *Dropdown) CloneVT() *Dropdown {
 }
 
 func (m *Dropdown) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *Range) CloneVT() *Range {
+	if m == nil {
+		return (*Range)(nil)
+	}
+	r := new(Range)
+	r.Min = m.Min
+	r.Max = m.Max
+	r.Step = m.Step
+	r.Handles = protobuf_go_lite.CloneVTSlice(m.Handles)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *Range) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *RangeHandle) CloneVT() *RangeHandle {
+	if m == nil {
+		return (*RangeHandle)(nil)
+	}
+	r := new(RangeHandle)
+	r.Name = m.Name
+	r.Value = m.Value
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *RangeHandle) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *RangeEvent) CloneVT() *RangeEvent {
+	if m == nil {
+		return (*RangeEvent)(nil)
+	}
+	r := new(RangeEvent)
+	r.Phase = m.Phase
+	r.Handle = m.Handle
+	r.Values = protobuf_go_lite.CloneSlice(m.Values)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *RangeEvent) CloneMessageVT() protobuf_go_lite.CloneMessage {
 	return m.CloneVT()
 }
 
@@ -3809,6 +5694,7 @@ func (m *Screen) CloneVT() *Screen {
 		return (*Screen)(nil)
 	}
 	r := new(Screen)
+	r.Paused = m.Paused
 	r.Trees = protobuf_go_lite.CloneVTSlice(m.Trees)
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = slices.Clone(m.unknownFields)
@@ -3921,6 +5807,202 @@ func (m *UiInputEvent_Wheel) CloneVT() *UiInputEvent_Wheel {
 }
 
 func (m *UiInputEvent_Wheel) CloneOneofVT() isUiInputEvent_Value {
+	return m.CloneVT()
+}
+
+func (m *UiInputEvent_Range) CloneVT() *UiInputEvent_Range {
+	if m == nil {
+		return (*UiInputEvent_Range)(nil)
+	}
+	r := new(UiInputEvent_Range)
+	r.Range = protobuf_go_lite.CloneVTValue(m.Range)
+	return r
+}
+
+func (m *UiInputEvent_Range) CloneOneofVT() isUiInputEvent_Value {
+	return m.CloneVT()
+}
+
+func (m *UiInputEvent_Row) CloneVT() *UiInputEvent_Row {
+	if m == nil {
+		return (*UiInputEvent_Row)(nil)
+	}
+	r := new(UiInputEvent_Row)
+	r.Row = m.Row
+	return r
+}
+
+func (m *UiInputEvent_Row) CloneOneofVT() isUiInputEvent_Value {
+	return m.CloneVT()
+}
+
+func (m *UiDocumentEvent) CloneVT() *UiDocumentEvent {
+	if m == nil {
+		return (*UiDocumentEvent)(nil)
+	}
+	r := new(UiDocumentEvent)
+	r.Player = m.Player
+	r.Node = m.Node
+	if m.Result != nil {
+		r.Result = m.Result.(interface {
+			CloneOneofVT() isUiDocumentEvent_Result
+		}).CloneOneofVT()
+	}
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *UiDocumentEvent) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *UiDocumentEvent_Delivered) CloneVT() *UiDocumentEvent_Delivered {
+	if m == nil {
+		return (*UiDocumentEvent_Delivered)(nil)
+	}
+	r := new(UiDocumentEvent_Delivered)
+	r.Delivered = protobuf_go_lite.CloneVTValue(m.Delivered)
+	return r
+}
+
+func (m *UiDocumentEvent_Delivered) CloneOneofVT() isUiDocumentEvent_Result {
+	return m.CloneVT()
+}
+
+func (m *UiDocumentEvent_Failed) CloneVT() *UiDocumentEvent_Failed {
+	if m == nil {
+		return (*UiDocumentEvent_Failed)(nil)
+	}
+	r := new(UiDocumentEvent_Failed)
+	r.Failed = protobuf_go_lite.CloneVTValue(m.Failed)
+	return r
+}
+
+func (m *UiDocumentEvent_Failed) CloneOneofVT() isUiDocumentEvent_Result {
+	return m.CloneVT()
+}
+
+func (m *DocumentDelivered) CloneVT() *DocumentDelivered {
+	if m == nil {
+		return (*DocumentDelivered)(nil)
+	}
+	r := new(DocumentDelivered)
+	r.Text = m.Text
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *DocumentDelivered) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *DocumentFailed) CloneVT() *DocumentFailed {
+	if m == nil {
+		return (*DocumentFailed)(nil)
+	}
+	r := new(DocumentFailed)
+	r.Reason = m.Reason
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *DocumentFailed) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *UiActionEvent) CloneVT() *UiActionEvent {
+	if m == nil {
+		return (*UiActionEvent)(nil)
+	}
+	r := new(UiActionEvent)
+	r.Player = m.Player
+	r.Action = m.Action
+	r.Phase = m.Phase
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *UiActionEvent) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *UiOverlayEvent) CloneVT() *UiOverlayEvent {
+	if m == nil {
+		return (*UiOverlayEvent)(nil)
+	}
+	r := new(UiOverlayEvent)
+	r.Player = m.Player
+	r.Overlay = m.Overlay
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *UiOverlayEvent) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *Bounds) CloneVT() *Bounds {
+	if m == nil {
+		return (*Bounds)(nil)
+	}
+	r := new(Bounds)
+	r.X = m.X
+	r.Y = m.Y
+	r.Width = m.Width
+	r.Height = m.Height
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *Bounds) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *UiPlacementEvent) CloneVT() *UiPlacementEvent {
+	if m == nil {
+		return (*UiPlacementEvent)(nil)
+	}
+	r := new(UiPlacementEvent)
+	r.Player = m.Player
+	r.Screen = protobuf_go_lite.CloneVTValue(m.Screen)
+	r.Hud = protobuf_go_lite.CloneVTValue(m.Hud)
+	r.Measured = protobuf_go_lite.CloneVTSlice(m.Measured)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *UiPlacementEvent) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *Measured) CloneVT() *Measured {
+	if m == nil {
+		return (*Measured)(nil)
+	}
+	r := new(Measured)
+	r.Name = m.Name
+	r.Bounds = protobuf_go_lite.CloneVTValue(m.Bounds)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *Measured) CloneMessageVT() protobuf_go_lite.CloneMessage {
 	return m.CloneVT()
 }
 
@@ -4068,6 +6150,48 @@ func (this *Node) EqualVT(that *Node) bool {
 	if this.Speaking != that.Speaking {
 		return false
 	}
+	if !protobuf_go_lite.IsEqualVT(this.Menu, that.Menu) {
+		return false
+	}
+	if !protobuf_go_lite.IsEqualVT(this.DocumentInput, that.DocumentInput) {
+		return false
+	}
+	if this.DocumentText != that.DocumentText {
+		return false
+	}
+	if !protobuf_go_lite.EqualSlice(this.GameActions, that.GameActions) {
+		return false
+	}
+	if this.FocusOrder != that.FocusOrder {
+		return false
+	}
+	if this.InitialFocus != that.InitialFocus {
+		return false
+	}
+	if this.Submits != that.Submits {
+		return false
+	}
+	if this.FollowsOverlay != that.FollowsOverlay {
+		return false
+	}
+	if this.Measure != that.Measure {
+		return false
+	}
+	if this.Frame != that.Frame {
+		return false
+	}
+	if this.FollowsPlacement != that.FollowsPlacement {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTSliceImplicit(this.Bindings, that.Bindings, func() *Binding { return &Binding{} }) {
+		return false
+	}
+	if !protobuf_go_lite.IsEqualVT(this.List, that.List) {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTSliceImplicit(this.Timelines, that.Timelines, func() *Timeline { return &Timeline{} }) {
+		return false
+	}
 	return string(this.unknownFields) == string(that.unknownFields)
 }
 
@@ -4145,6 +6269,169 @@ func (this *Node_Dropdown) EqualVT(thatIface isNode_Input) bool {
 		return false
 	}
 	return true
+}
+
+func (this *Node_Range) EqualVT(thatIface isNode_Input) bool {
+	that, ok := thatIface.(*Node_Range)
+	if !ok {
+		return false
+	}
+	if this == that {
+		return true
+	}
+	if this == nil && that != nil || this != nil && that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTImplicit(this.Range, that.Range, func() *Range { return &Range{} }) {
+		return false
+	}
+	return true
+}
+
+func (this *List) EqualVT(that *List) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTSliceImplicit(this.Row, that.Row, func() *Node { return &Node{} }) {
+		return false
+	}
+	if this.RowHeight != that.RowHeight {
+		return false
+	}
+	if this.First != that.First {
+		return false
+	}
+	if this.Total != that.Total {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTSliceImplicit(this.Rows, that.Rows, func() *Row { return &Row{} }) {
+		return false
+	}
+	if !protobuf_go_lite.IsEqualVT(this.FocusStyle, that.FocusStyle) {
+		return false
+	}
+	if !protobuf_go_lite.IsEqualVT(this.SelectedStyle, that.SelectedStyle) {
+		return false
+	}
+	if this.Selected != that.Selected {
+		return false
+	}
+	if this.Focus != that.Focus {
+		return false
+	}
+	if !protobuf_go_lite.EqualPtr(this.FocusAt, that.FocusAt) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *List) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*List)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *Row) EqualVT(that *Row) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Key != that.Key {
+		return false
+	}
+	if !protobuf_go_lite.EqualMap(this.Fields, that.Fields) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *Row) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*Row)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *UiWindowEvent) EqualVT(that *UiWindowEvent) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Player != that.Player {
+		return false
+	}
+	if this.Node != that.Node {
+		return false
+	}
+	if this.First != that.First {
+		return false
+	}
+	if this.Count != that.Count {
+		return false
+	}
+	if this.Focus != that.Focus {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *UiWindowEvent) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*UiWindowEvent)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *Binding) EqualVT(that *Binding) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Panel != that.Panel {
+		return false
+	}
+	if !protobuf_go_lite.EqualPtr(this.Text, that.Text) {
+		return false
+	}
+	if !protobuf_go_lite.EqualPtr(this.Visible, that.Visible) {
+		return false
+	}
+	if this.Press != that.Press {
+		return false
+	}
+	if !protobuf_go_lite.EqualPtr(this.Token, that.Token) {
+		return false
+	}
+	if !protobuf_go_lite.EqualMap(this.Variables, that.Variables) {
+		return false
+	}
+	if !protobuf_go_lite.EqualSlice(this.Classes, that.Classes) {
+		return false
+	}
+	if !protobuf_go_lite.IsEqualVT(this.Style, that.Style) {
+		return false
+	}
+	if !protobuf_go_lite.EqualPtr(this.Image, that.Image) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *Binding) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*Binding)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
 }
 
 func (this *Clock) EqualVT(that *Clock) bool {
@@ -4252,14 +6539,130 @@ func (this *Cue) EqualVT(that *Cue) bool {
 	if this.Seconds != that.Seconds {
 		return false
 	}
-	if this.Delay != that.Delay {
-		return false
-	}
 	return string(this.unknownFields) == string(that.unknownFields)
 }
 
 func (this *Cue) EqualMessageVT(thatMsg any) bool {
 	that, ok := thatMsg.(*Cue)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *Timeline) EqualVT(that *Timeline) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Id != that.Id {
+		return false
+	}
+	if this.Run != that.Run {
+		return false
+	}
+	if this.Clock != that.Clock {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTSliceImplicit(this.Steps, that.Steps, func() *TimelineStep { return &TimelineStep{} }) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *Timeline) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*Timeline)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *TimelineStep) EqualVT(that *TimelineStep) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.At != that.At {
+		return false
+	}
+	if this.Measure != that.Measure {
+		return false
+	}
+	if !protobuf_go_lite.EqualSlice(this.Classes, that.Classes) {
+		return false
+	}
+	if !protobuf_go_lite.IsEqualVT(this.Style, that.Style) {
+		return false
+	}
+	if this.Sound != that.Sound {
+		return false
+	}
+	if this.Seconds != that.Seconds {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *TimelineStep) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*TimelineStep)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *Menu) EqualVT(that *Menu) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Mode != that.Mode {
+		return false
+	}
+	if this.OpenLabel != that.OpenLabel {
+		return false
+	}
+	if this.OpenRequest != that.OpenRequest {
+		return false
+	}
+	if this.Priority != that.Priority {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *Menu) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*Menu)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *DocumentInput) EqualVT(that *DocumentInput) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Placeholder != that.Placeholder {
+		return false
+	}
+	if this.SubmitLabel != that.SubmitLabel {
+		return false
+	}
+	if this.Control != that.Control {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *DocumentInput) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*DocumentInput)
 	if !ok {
 		return false
 	}
@@ -4384,6 +6787,84 @@ func (this *Dropdown) EqualVT(that *Dropdown) bool {
 
 func (this *Dropdown) EqualMessageVT(thatMsg any) bool {
 	that, ok := thatMsg.(*Dropdown)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *Range) EqualVT(that *Range) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTSliceImplicit(this.Handles, that.Handles, func() *RangeHandle { return &RangeHandle{} }) {
+		return false
+	}
+	if this.Min != that.Min {
+		return false
+	}
+	if this.Max != that.Max {
+		return false
+	}
+	if this.Step != that.Step {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *Range) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*Range)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *RangeHandle) EqualVT(that *RangeHandle) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Name != that.Name {
+		return false
+	}
+	if this.Value != that.Value {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *RangeHandle) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*RangeHandle)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *RangeEvent) EqualVT(that *RangeEvent) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Phase != that.Phase {
+		return false
+	}
+	if this.Handle != that.Handle {
+		return false
+	}
+	if !protobuf_go_lite.EqualSlice(this.Values, that.Values) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *RangeEvent) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*RangeEvent)
 	if !ok {
 		return false
 	}
@@ -5093,6 +7574,9 @@ func (this *Screen) EqualVT(that *Screen) bool {
 	if !protobuf_go_lite.EqualVTSliceImplicit(this.Trees, that.Trees, func() *Tree { return &Tree{} }) {
 		return false
 	}
+	if this.Paused != that.Paused {
+		return false
+	}
 	return string(this.unknownFields) == string(that.unknownFields)
 }
 
@@ -5253,6 +7737,279 @@ func (this *UiInputEvent_Wheel) EqualVT(thatIface isUiInputEvent_Value) bool {
 	return true
 }
 
+func (this *UiInputEvent_Range) EqualVT(thatIface isUiInputEvent_Value) bool {
+	that, ok := thatIface.(*UiInputEvent_Range)
+	if !ok {
+		return false
+	}
+	if this == that {
+		return true
+	}
+	if this == nil && that != nil || this != nil && that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTImplicit(this.Range, that.Range, func() *RangeEvent { return &RangeEvent{} }) {
+		return false
+	}
+	return true
+}
+
+func (this *UiInputEvent_Row) EqualVT(thatIface isUiInputEvent_Value) bool {
+	that, ok := thatIface.(*UiInputEvent_Row)
+	if !ok {
+		return false
+	}
+	if this == that {
+		return true
+	}
+	if this == nil && that != nil || this != nil && that == nil {
+		return false
+	}
+	if this.Row != that.Row {
+		return false
+	}
+	return true
+}
+
+func (this *UiDocumentEvent) EqualVT(that *UiDocumentEvent) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Result == nil && that.Result != nil {
+		return false
+	} else if this.Result != nil {
+		if that.Result == nil {
+			return false
+		}
+		if !this.Result.(interface {
+			EqualVT(isUiDocumentEvent_Result) bool
+		}).EqualVT(that.Result) {
+			return false
+		}
+	}
+	if this.Player != that.Player {
+		return false
+	}
+	if this.Node != that.Node {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *UiDocumentEvent) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*UiDocumentEvent)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *UiDocumentEvent_Delivered) EqualVT(thatIface isUiDocumentEvent_Result) bool {
+	that, ok := thatIface.(*UiDocumentEvent_Delivered)
+	if !ok {
+		return false
+	}
+	if this == that {
+		return true
+	}
+	if this == nil && that != nil || this != nil && that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTImplicit(this.Delivered, that.Delivered, func() *DocumentDelivered { return &DocumentDelivered{} }) {
+		return false
+	}
+	return true
+}
+
+func (this *UiDocumentEvent_Failed) EqualVT(thatIface isUiDocumentEvent_Result) bool {
+	that, ok := thatIface.(*UiDocumentEvent_Failed)
+	if !ok {
+		return false
+	}
+	if this == that {
+		return true
+	}
+	if this == nil && that != nil || this != nil && that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTImplicit(this.Failed, that.Failed, func() *DocumentFailed { return &DocumentFailed{} }) {
+		return false
+	}
+	return true
+}
+
+func (this *DocumentDelivered) EqualVT(that *DocumentDelivered) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Text != that.Text {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *DocumentDelivered) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*DocumentDelivered)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *DocumentFailed) EqualVT(that *DocumentFailed) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Reason != that.Reason {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *DocumentFailed) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*DocumentFailed)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *UiActionEvent) EqualVT(that *UiActionEvent) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Player != that.Player {
+		return false
+	}
+	if this.Action != that.Action {
+		return false
+	}
+	if this.Phase != that.Phase {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *UiActionEvent) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*UiActionEvent)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *UiOverlayEvent) EqualVT(that *UiOverlayEvent) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Player != that.Player {
+		return false
+	}
+	if this.Overlay != that.Overlay {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *UiOverlayEvent) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*UiOverlayEvent)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *Bounds) EqualVT(that *Bounds) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.X != that.X {
+		return false
+	}
+	if this.Y != that.Y {
+		return false
+	}
+	if this.Width != that.Width {
+		return false
+	}
+	if this.Height != that.Height {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *Bounds) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*Bounds)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *UiPlacementEvent) EqualVT(that *UiPlacementEvent) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Player != that.Player {
+		return false
+	}
+	if !protobuf_go_lite.IsEqualVT(this.Screen, that.Screen) {
+		return false
+	}
+	if !protobuf_go_lite.IsEqualVT(this.Hud, that.Hud) {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTSliceImplicit(this.Measured, that.Measured, func() *Measured { return &Measured{} }) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *UiPlacementEvent) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*UiPlacementEvent)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *Measured) EqualVT(that *Measured) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Name != that.Name {
+		return false
+	}
+	if !protobuf_go_lite.IsEqualVT(this.Bounds, that.Bounds) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *Measured) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*Measured)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
 func (this *UiRequest) EqualVT(that *UiRequest) bool {
 	if this == that {
 		return true
@@ -5274,6 +8031,46 @@ func (this *UiRequest) EqualMessageVT(thatMsg any) bool {
 		return false
 	}
 	return this.EqualVT(that)
+}
+
+// MarshalProtoJSON marshals the Frame to JSON.
+func (x Frame) MarshalProtoJSON(s *json.MarshalState) {
+	s.WriteEnum(int32(x), Frame_name)
+}
+
+// MarshalText marshals the Frame to text.
+func (x Frame) MarshalText() ([]byte, error) {
+	return []byte(json.GetEnumString(int32(x), Frame_name)), nil
+}
+
+// MarshalJSON marshals the Frame to JSON.
+func (x Frame) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the Frame from JSON.
+func (x *Frame) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	v := s.ReadEnum(Frame_value)
+	if err := s.Err(); err != nil {
+		s.SetErrorf("could not read Frame enum: %v", err)
+		return
+	}
+	*x = Frame(v)
+}
+
+// UnmarshalText unmarshals the Frame from text.
+func (x *Frame) UnmarshalText(b []byte) error {
+	i, err := json.ParseEnumString(string(b), Frame_value)
+	if err != nil {
+		return err
+	}
+	*x = Frame(i)
+	return nil
+}
+
+// UnmarshalJSON unmarshals the Frame from JSON.
+func (x *Frame) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
 // MarshalProtoJSON marshals the ClockFormat to JSON.
@@ -5313,6 +8110,46 @@ func (x *ClockFormat) UnmarshalText(b []byte) error {
 
 // UnmarshalJSON unmarshals the ClockFormat from JSON.
 func (x *ClockFormat) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the TimelineClock to JSON.
+func (x TimelineClock) MarshalProtoJSON(s *json.MarshalState) {
+	s.WriteEnum(int32(x), TimelineClock_name)
+}
+
+// MarshalText marshals the TimelineClock to text.
+func (x TimelineClock) MarshalText() ([]byte, error) {
+	return []byte(json.GetEnumString(int32(x), TimelineClock_name)), nil
+}
+
+// MarshalJSON marshals the TimelineClock to JSON.
+func (x TimelineClock) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the TimelineClock from JSON.
+func (x *TimelineClock) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	v := s.ReadEnum(TimelineClock_value)
+	if err := s.Err(); err != nil {
+		s.SetErrorf("could not read TimelineClock enum: %v", err)
+		return
+	}
+	*x = TimelineClock(v)
+}
+
+// UnmarshalText unmarshals the TimelineClock from text.
+func (x *TimelineClock) UnmarshalText(b []byte) error {
+	i, err := json.ParseEnumString(string(b), TimelineClock_value)
+	if err != nil {
+		return err
+	}
+	*x = TimelineClock(i)
+	return nil
+}
+
+// UnmarshalJSON unmarshals the TimelineClock from JSON.
+func (x *TimelineClock) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
@@ -5396,6 +8233,126 @@ func (x *HeroLook) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
+// MarshalProtoJSON marshals the GameAction to JSON.
+func (x GameAction) MarshalProtoJSON(s *json.MarshalState) {
+	s.WriteEnum(int32(x), GameAction_name)
+}
+
+// MarshalText marshals the GameAction to text.
+func (x GameAction) MarshalText() ([]byte, error) {
+	return []byte(json.GetEnumString(int32(x), GameAction_name)), nil
+}
+
+// MarshalJSON marshals the GameAction to JSON.
+func (x GameAction) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the GameAction from JSON.
+func (x *GameAction) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	v := s.ReadEnum(GameAction_value)
+	if err := s.Err(); err != nil {
+		s.SetErrorf("could not read GameAction enum: %v", err)
+		return
+	}
+	*x = GameAction(v)
+}
+
+// UnmarshalText unmarshals the GameAction from text.
+func (x *GameAction) UnmarshalText(b []byte) error {
+	i, err := json.ParseEnumString(string(b), GameAction_value)
+	if err != nil {
+		return err
+	}
+	*x = GameAction(i)
+	return nil
+}
+
+// UnmarshalJSON unmarshals the GameAction from JSON.
+func (x *GameAction) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the ActionPhase to JSON.
+func (x ActionPhase) MarshalProtoJSON(s *json.MarshalState) {
+	s.WriteEnum(int32(x), ActionPhase_name)
+}
+
+// MarshalText marshals the ActionPhase to text.
+func (x ActionPhase) MarshalText() ([]byte, error) {
+	return []byte(json.GetEnumString(int32(x), ActionPhase_name)), nil
+}
+
+// MarshalJSON marshals the ActionPhase to JSON.
+func (x ActionPhase) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the ActionPhase from JSON.
+func (x *ActionPhase) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	v := s.ReadEnum(ActionPhase_value)
+	if err := s.Err(); err != nil {
+		s.SetErrorf("could not read ActionPhase enum: %v", err)
+		return
+	}
+	*x = ActionPhase(v)
+}
+
+// UnmarshalText unmarshals the ActionPhase from text.
+func (x *ActionPhase) UnmarshalText(b []byte) error {
+	i, err := json.ParseEnumString(string(b), ActionPhase_value)
+	if err != nil {
+		return err
+	}
+	*x = ActionPhase(i)
+	return nil
+}
+
+// UnmarshalJSON unmarshals the ActionPhase from JSON.
+func (x *ActionPhase) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the Overlay to JSON.
+func (x Overlay) MarshalProtoJSON(s *json.MarshalState) {
+	s.WriteEnum(int32(x), Overlay_name)
+}
+
+// MarshalText marshals the Overlay to text.
+func (x Overlay) MarshalText() ([]byte, error) {
+	return []byte(json.GetEnumString(int32(x), Overlay_name)), nil
+}
+
+// MarshalJSON marshals the Overlay to JSON.
+func (x Overlay) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the Overlay from JSON.
+func (x *Overlay) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	v := s.ReadEnum(Overlay_value)
+	if err := s.Err(); err != nil {
+		s.SetErrorf("could not read Overlay enum: %v", err)
+		return
+	}
+	*x = Overlay(v)
+}
+
+// UnmarshalText unmarshals the Overlay from text.
+func (x *Overlay) UnmarshalText(b []byte) error {
+	i, err := json.ParseEnumString(string(b), Overlay_value)
+	if err != nil {
+		return err
+	}
+	*x = Overlay(i)
+	return nil
+}
+
+// UnmarshalJSON unmarshals the Overlay from JSON.
+func (x *Overlay) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
 // MarshalProtoJSON marshals the HudPart to JSON.
 func (x HudPart) MarshalProtoJSON(s *json.MarshalState) {
 	s.WriteEnum(int32(x), HudPart_name)
@@ -5473,6 +8430,46 @@ func (x *Kind) UnmarshalText(b []byte) error {
 
 // UnmarshalJSON unmarshals the Kind from JSON.
 func (x *Kind) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the MenuMode to JSON.
+func (x MenuMode) MarshalProtoJSON(s *json.MarshalState) {
+	s.WriteEnum(int32(x), MenuMode_name)
+}
+
+// MarshalText marshals the MenuMode to text.
+func (x MenuMode) MarshalText() ([]byte, error) {
+	return []byte(json.GetEnumString(int32(x), MenuMode_name)), nil
+}
+
+// MarshalJSON marshals the MenuMode to JSON.
+func (x MenuMode) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the MenuMode from JSON.
+func (x *MenuMode) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	v := s.ReadEnum(MenuMode_value)
+	if err := s.Err(); err != nil {
+		s.SetErrorf("could not read MenuMode enum: %v", err)
+		return
+	}
+	*x = MenuMode(v)
+}
+
+// UnmarshalText unmarshals the MenuMode from text.
+func (x *MenuMode) UnmarshalText(b []byte) error {
+	i, err := json.ParseEnumString(string(b), MenuMode_value)
+	if err != nil {
+		return err
+	}
+	*x = MenuMode(i)
+	return nil
+}
+
+// UnmarshalJSON unmarshals the MenuMode from JSON.
+func (x *MenuMode) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
@@ -5836,6 +8833,46 @@ func (x *Align) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
+// MarshalProtoJSON marshals the DocumentFailure to JSON.
+func (x DocumentFailure) MarshalProtoJSON(s *json.MarshalState) {
+	s.WriteEnum(int32(x), DocumentFailure_name)
+}
+
+// MarshalText marshals the DocumentFailure to text.
+func (x DocumentFailure) MarshalText() ([]byte, error) {
+	return []byte(json.GetEnumString(int32(x), DocumentFailure_name)), nil
+}
+
+// MarshalJSON marshals the DocumentFailure to JSON.
+func (x DocumentFailure) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the DocumentFailure from JSON.
+func (x *DocumentFailure) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	v := s.ReadEnum(DocumentFailure_value)
+	if err := s.Err(); err != nil {
+		s.SetErrorf("could not read DocumentFailure enum: %v", err)
+		return
+	}
+	*x = DocumentFailure(v)
+}
+
+// UnmarshalText unmarshals the DocumentFailure from text.
+func (x *DocumentFailure) UnmarshalText(b []byte) error {
+	i, err := json.ParseEnumString(string(b), DocumentFailure_value)
+	if err != nil {
+		return err
+	}
+	*x = DocumentFailure(i)
+	return nil
+}
+
+// UnmarshalJSON unmarshals the DocumentFailure from JSON.
+func (x *DocumentFailure) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
 // MarshalProtoJSON marshals the Node_VariablesEntry message to JSON.
 func (x *Node_VariablesEntry) MarshalProtoJSON(s *json.MarshalState) {
 	if x == nil {
@@ -5990,25 +9027,25 @@ func (x *Node) MarshalProtoJSON(s *json.MarshalState) {
 		s.WriteObjectField("heroLook")
 		x.HeroLook.MarshalProtoJSON(s)
 	}
-	if x.Input != nil {
-		switch ov := x.Input.(type) {
-		case *Node_TextEntry:
-			s.WriteMoreIf(&wroteField)
-			s.WriteObjectField("textEntry")
-			ov.TextEntry.MarshalProtoJSON(s.WithField("textEntry"))
-		case *Node_Slider:
-			s.WriteMoreIf(&wroteField)
-			s.WriteObjectField("slider")
-			ov.Slider.MarshalProtoJSON(s.WithField("slider"))
-		case *Node_Toggle:
-			s.WriteMoreIf(&wroteField)
-			s.WriteObjectField("toggle")
-			ov.Toggle.MarshalProtoJSON(s.WithField("toggle"))
-		case *Node_Dropdown:
-			s.WriteMoreIf(&wroteField)
-			s.WriteObjectField("dropdown")
-			ov.Dropdown.MarshalProtoJSON(s.WithField("dropdown"))
-		}
+	if ov, ok := x.Input.(*Node_TextEntry); ok {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("textEntry")
+		ov.TextEntry.MarshalProtoJSON(s.WithField("textEntry"))
+	}
+	if ov, ok := x.Input.(*Node_Slider); ok {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("slider")
+		ov.Slider.MarshalProtoJSON(s.WithField("slider"))
+	}
+	if ov, ok := x.Input.(*Node_Toggle); ok {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("toggle")
+		ov.Toggle.MarshalProtoJSON(s.WithField("toggle"))
+	}
+	if ov, ok := x.Input.(*Node_Dropdown); ok {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("dropdown")
+		ov.Dropdown.MarshalProtoJSON(s.WithField("dropdown"))
 	}
 	if x.Token != "" || s.HasField("token") {
 		s.WriteMoreIf(&wroteField)
@@ -6124,6 +9161,99 @@ func (x *Node) MarshalProtoJSON(s *json.MarshalState) {
 		s.WriteMoreIf(&wroteField)
 		s.WriteObjectField("speaking")
 		s.WriteString(x.Speaking)
+	}
+	if x.Menu != nil || s.HasField("menu") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("menu")
+		x.Menu.MarshalProtoJSON(s.WithField("menu"))
+	}
+	if x.DocumentInput != nil || s.HasField("documentInput") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("documentInput")
+		x.DocumentInput.MarshalProtoJSON(s.WithField("documentInput"))
+	}
+	if x.DocumentText != "" || s.HasField("documentText") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("documentText")
+		s.WriteString(x.DocumentText)
+	}
+	if len(x.GameActions) > 0 || s.HasField("gameActions") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("gameActions")
+		s.WriteArrayStart()
+		var wroteElement bool
+		for _, element := range x.GameActions {
+			s.WriteMoreIf(&wroteElement)
+			element.MarshalProtoJSON(s)
+		}
+		s.WriteArrayEnd()
+	}
+	if x.FocusOrder != 0 || s.HasField("focusOrder") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("focusOrder")
+		s.WriteUint32(x.FocusOrder)
+	}
+	if x.InitialFocus || s.HasField("initialFocus") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("initialFocus")
+		s.WriteBool(x.InitialFocus)
+	}
+	if x.Submits || s.HasField("submits") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("submits")
+		s.WriteBool(x.Submits)
+	}
+	if x.FollowsOverlay || s.HasField("followsOverlay") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("followsOverlay")
+		s.WriteBool(x.FollowsOverlay)
+	}
+	if x.Measure != "" || s.HasField("measure") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("measure")
+		s.WriteString(x.Measure)
+	}
+	if x.Frame != 0 || s.HasField("frame") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("frame")
+		x.Frame.MarshalProtoJSON(s)
+	}
+	if x.FollowsPlacement || s.HasField("followsPlacement") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("followsPlacement")
+		s.WriteBool(x.FollowsPlacement)
+	}
+	if ov, ok := x.Input.(*Node_Range); ok {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("range")
+		ov.Range.MarshalProtoJSON(s.WithField("range"))
+	}
+	if len(x.Bindings) > 0 || s.HasField("bindings") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("bindings")
+		s.WriteArrayStart()
+		var wroteElement bool
+		for _, element := range x.Bindings {
+			s.WriteMoreIf(&wroteElement)
+			element.MarshalProtoJSON(s.WithField("bindings"))
+		}
+		s.WriteArrayEnd()
+	}
+	if x.List != nil || s.HasField("list") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("list")
+		x.List.MarshalProtoJSON(s.WithField("list"))
+	}
+	if len(x.Timelines) > 0 || s.HasField("timelines") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("timelines")
+		s.WriteArrayStart()
+		var wroteElement bool
+		for _, element := range x.Timelines {
+			s.WriteMoreIf(&wroteElement)
+			element.MarshalProtoJSON(s.WithField("timelines"))
+		}
+		s.WriteArrayEnd()
 	}
 	s.WriteObjectEnd()
 }
@@ -6370,12 +9500,670 @@ func (x *Node) UnmarshalProtoJSON(s *json.UnmarshalState) {
 		case "speaking":
 			s.AddField("speaking")
 			x.Speaking = s.ReadString()
+		case "menu":
+			if s.ReadNil() {
+				x.Menu = nil
+				return
+			}
+			x.Menu = &Menu{}
+			x.Menu.UnmarshalProtoJSON(s.WithField("menu", true))
+		case "document_input", "documentInput":
+			if s.ReadNil() {
+				x.DocumentInput = nil
+				return
+			}
+			x.DocumentInput = &DocumentInput{}
+			x.DocumentInput.UnmarshalProtoJSON(s.WithField("document_input", true))
+		case "document_text", "documentText":
+			s.AddField("document_text")
+			x.DocumentText = s.ReadString()
+		case "game_actions", "gameActions":
+			s.AddField("game_actions")
+			if s.ReadNil() {
+				x.GameActions = nil
+				return
+			}
+			s.ReadArray(func() {
+				var v GameAction
+				v.UnmarshalProtoJSON(s)
+				x.GameActions = append(x.GameActions, v)
+			})
+		case "focus_order", "focusOrder":
+			s.AddField("focus_order")
+			x.FocusOrder = s.ReadUint32()
+		case "initial_focus", "initialFocus":
+			s.AddField("initial_focus")
+			x.InitialFocus = s.ReadBool()
+		case "submits":
+			s.AddField("submits")
+			x.Submits = s.ReadBool()
+		case "follows_overlay", "followsOverlay":
+			s.AddField("follows_overlay")
+			x.FollowsOverlay = s.ReadBool()
+		case "measure":
+			s.AddField("measure")
+			x.Measure = s.ReadString()
+		case "frame":
+			s.AddField("frame")
+			x.Frame.UnmarshalProtoJSON(s)
+		case "follows_placement", "followsPlacement":
+			s.AddField("follows_placement")
+			x.FollowsPlacement = s.ReadBool()
+		case "range":
+			ov := &Node_Range{}
+			x.Input = ov
+			if s.ReadNil() {
+				ov.Range = nil
+				return
+			}
+			ov.Range = &Range{}
+			ov.Range.UnmarshalProtoJSON(s.WithField("range", true))
+		case "bindings":
+			s.AddField("bindings")
+			if s.ReadNil() {
+				x.Bindings = nil
+				return
+			}
+			s.ReadArray(func() {
+				if s.ReadNil() {
+					x.Bindings = append(x.Bindings, nil)
+					return
+				}
+				v := &Binding{}
+				v.UnmarshalProtoJSON(s.WithField("bindings", false))
+				if s.Err() != nil {
+					return
+				}
+				x.Bindings = append(x.Bindings, v)
+			})
+		case "list":
+			if s.ReadNil() {
+				x.List = nil
+				return
+			}
+			x.List = &List{}
+			x.List.UnmarshalProtoJSON(s.WithField("list", true))
+		case "timelines":
+			s.AddField("timelines")
+			if s.ReadNil() {
+				x.Timelines = nil
+				return
+			}
+			s.ReadArray(func() {
+				if s.ReadNil() {
+					x.Timelines = append(x.Timelines, nil)
+					return
+				}
+				v := &Timeline{}
+				v.UnmarshalProtoJSON(s.WithField("timelines", false))
+				if s.Err() != nil {
+					return
+				}
+				x.Timelines = append(x.Timelines, v)
+			})
 		}
 	})
 }
 
 // UnmarshalJSON unmarshals the Node from JSON.
 func (x *Node) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the List message to JSON.
+func (x *List) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if len(x.Row) > 0 || s.HasField("row") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("row")
+		s.WriteArrayStart()
+		var wroteElement bool
+		for _, element := range x.Row {
+			s.WriteMoreIf(&wroteElement)
+			element.MarshalProtoJSON(s.WithField("row"))
+		}
+		s.WriteArrayEnd()
+	}
+	if x.RowHeight != 0 || s.HasField("rowHeight") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("rowHeight")
+		s.WriteFloat32(x.RowHeight)
+	}
+	if x.First != 0 || s.HasField("first") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("first")
+		s.WriteUint32(x.First)
+	}
+	if x.Total != 0 || s.HasField("total") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("total")
+		s.WriteUint32(x.Total)
+	}
+	if len(x.Rows) > 0 || s.HasField("rows") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("rows")
+		s.WriteArrayStart()
+		var wroteElement bool
+		for _, element := range x.Rows {
+			s.WriteMoreIf(&wroteElement)
+			element.MarshalProtoJSON(s.WithField("rows"))
+		}
+		s.WriteArrayEnd()
+	}
+	if x.FocusStyle != nil || s.HasField("focusStyle") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("focusStyle")
+		x.FocusStyle.MarshalProtoJSON(s.WithField("focusStyle"))
+	}
+	if x.SelectedStyle != nil || s.HasField("selectedStyle") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("selectedStyle")
+		x.SelectedStyle.MarshalProtoJSON(s.WithField("selectedStyle"))
+	}
+	if x.Selected != "" || s.HasField("selected") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("selected")
+		s.WriteString(x.Selected)
+	}
+	if x.Focus != "" || s.HasField("focus") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("focus")
+		s.WriteString(x.Focus)
+	}
+	if x.FocusAt != nil {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("focusAt")
+		s.WriteUint32(*x.FocusAt)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the List to JSON.
+func (x *List) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the List message from JSON.
+func (x *List) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "row":
+			s.AddField("row")
+			if s.ReadNil() {
+				x.Row = nil
+				return
+			}
+			s.ReadArray(func() {
+				if s.ReadNil() {
+					x.Row = append(x.Row, nil)
+					return
+				}
+				v := &Node{}
+				v.UnmarshalProtoJSON(s.WithField("row", false))
+				if s.Err() != nil {
+					return
+				}
+				x.Row = append(x.Row, v)
+			})
+		case "row_height", "rowHeight":
+			s.AddField("row_height")
+			x.RowHeight = s.ReadFloat32()
+		case "first":
+			s.AddField("first")
+			x.First = s.ReadUint32()
+		case "total":
+			s.AddField("total")
+			x.Total = s.ReadUint32()
+		case "rows":
+			s.AddField("rows")
+			if s.ReadNil() {
+				x.Rows = nil
+				return
+			}
+			s.ReadArray(func() {
+				if s.ReadNil() {
+					x.Rows = append(x.Rows, nil)
+					return
+				}
+				v := &Row{}
+				v.UnmarshalProtoJSON(s.WithField("rows", false))
+				if s.Err() != nil {
+					return
+				}
+				x.Rows = append(x.Rows, v)
+			})
+		case "focus_style", "focusStyle":
+			if s.ReadNil() {
+				x.FocusStyle = nil
+				return
+			}
+			x.FocusStyle = &Style{}
+			x.FocusStyle.UnmarshalProtoJSON(s.WithField("focus_style", true))
+		case "selected_style", "selectedStyle":
+			if s.ReadNil() {
+				x.SelectedStyle = nil
+				return
+			}
+			x.SelectedStyle = &Style{}
+			x.SelectedStyle.UnmarshalProtoJSON(s.WithField("selected_style", true))
+		case "selected":
+			s.AddField("selected")
+			x.Selected = s.ReadString()
+		case "focus":
+			s.AddField("focus")
+			x.Focus = s.ReadString()
+		case "focus_at", "focusAt":
+			s.AddField("focus_at")
+			if s.ReadNil() {
+				x.FocusAt = nil
+				return
+			}
+			t := s.ReadUint32()
+			x.FocusAt = &t
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the List from JSON.
+func (x *List) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the Row_FieldsEntry message to JSON.
+func (x *Row_FieldsEntry) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Key != "" || s.HasField("key") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("key")
+		s.WriteString(x.Key)
+	}
+	if x.Value != "" || s.HasField("value") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("value")
+		s.WriteString(x.Value)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the Row_FieldsEntry to JSON.
+func (x *Row_FieldsEntry) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the Row_FieldsEntry message from JSON.
+func (x *Row_FieldsEntry) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "key":
+			s.AddField("key")
+			x.Key = s.ReadString()
+		case "value":
+			s.AddField("value")
+			x.Value = s.ReadString()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the Row_FieldsEntry from JSON.
+func (x *Row_FieldsEntry) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the Row message to JSON.
+func (x *Row) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Key != "" || s.HasField("key") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("key")
+		s.WriteString(x.Key)
+	}
+	if x.Fields != nil || s.HasField("fields") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("fields")
+		s.WriteObjectStart()
+		var wroteElement bool
+		for _, k := range slices.Sorted(maps.Keys(x.Fields)) {
+			v := x.Fields[k]
+			s.WriteMoreIf(&wroteElement)
+			s.WriteObjectStringField(k)
+			s.WriteString(v)
+		}
+		s.WriteObjectEnd()
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the Row to JSON.
+func (x *Row) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the Row message from JSON.
+func (x *Row) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "key":
+			s.AddField("key")
+			x.Key = s.ReadString()
+		case "fields":
+			s.AddField("fields")
+			if s.ReadNil() {
+				x.Fields = nil
+				return
+			}
+			x.Fields = make(map[string]string)
+			s.ReadStringMap(func(key string) {
+				x.Fields[key] = s.ReadString()
+			})
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the Row from JSON.
+func (x *Row) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the UiWindowEvent message to JSON.
+func (x *UiWindowEvent) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Player != 0 || s.HasField("player") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("player")
+		s.WriteInt32(x.Player)
+	}
+	if x.Node != "" || s.HasField("node") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("node")
+		s.WriteString(x.Node)
+	}
+	if x.First != 0 || s.HasField("first") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("first")
+		s.WriteUint32(x.First)
+	}
+	if x.Count != 0 || s.HasField("count") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("count")
+		s.WriteUint32(x.Count)
+	}
+	if x.Focus != "" || s.HasField("focus") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("focus")
+		s.WriteString(x.Focus)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the UiWindowEvent to JSON.
+func (x *UiWindowEvent) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the UiWindowEvent message from JSON.
+func (x *UiWindowEvent) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "player":
+			s.AddField("player")
+			x.Player = s.ReadInt32()
+		case "node":
+			s.AddField("node")
+			x.Node = s.ReadString()
+		case "first":
+			s.AddField("first")
+			x.First = s.ReadUint32()
+		case "count":
+			s.AddField("count")
+			x.Count = s.ReadUint32()
+		case "focus":
+			s.AddField("focus")
+			x.Focus = s.ReadString()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the UiWindowEvent from JSON.
+func (x *UiWindowEvent) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the Binding_VariablesEntry message to JSON.
+func (x *Binding_VariablesEntry) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Key != "" || s.HasField("key") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("key")
+		s.WriteString(x.Key)
+	}
+	if x.Value != "" || s.HasField("value") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("value")
+		s.WriteString(x.Value)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the Binding_VariablesEntry to JSON.
+func (x *Binding_VariablesEntry) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the Binding_VariablesEntry message from JSON.
+func (x *Binding_VariablesEntry) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "key":
+			s.AddField("key")
+			x.Key = s.ReadString()
+		case "value":
+			s.AddField("value")
+			x.Value = s.ReadString()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the Binding_VariablesEntry from JSON.
+func (x *Binding_VariablesEntry) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the Binding message to JSON.
+func (x *Binding) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Panel != "" || s.HasField("panel") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("panel")
+		s.WriteString(x.Panel)
+	}
+	if x.Text != nil {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("text")
+		s.WriteString(*x.Text)
+	}
+	if x.Visible != nil {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("visible")
+		s.WriteBool(*x.Visible)
+	}
+	if x.Press || s.HasField("press") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("press")
+		s.WriteBool(x.Press)
+	}
+	if x.Token != nil {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("token")
+		s.WriteString(*x.Token)
+	}
+	if x.Variables != nil || s.HasField("variables") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("variables")
+		s.WriteObjectStart()
+		var wroteElement bool
+		for _, k := range slices.Sorted(maps.Keys(x.Variables)) {
+			v := x.Variables[k]
+			s.WriteMoreIf(&wroteElement)
+			s.WriteObjectStringField(k)
+			s.WriteString(v)
+		}
+		s.WriteObjectEnd()
+	}
+	if len(x.Classes) > 0 || s.HasField("classes") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("classes")
+		s.WriteStringArray(x.Classes)
+	}
+	if x.Style != nil || s.HasField("style") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("style")
+		x.Style.MarshalProtoJSON(s.WithField("style"))
+	}
+	if x.Image != nil {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("image")
+		s.WriteString(*x.Image)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the Binding to JSON.
+func (x *Binding) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the Binding message from JSON.
+func (x *Binding) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "panel":
+			s.AddField("panel")
+			x.Panel = s.ReadString()
+		case "text":
+			s.AddField("text")
+			if s.ReadNil() {
+				x.Text = nil
+				return
+			}
+			t := s.ReadString()
+			x.Text = &t
+		case "visible":
+			s.AddField("visible")
+			if s.ReadNil() {
+				x.Visible = nil
+				return
+			}
+			t := s.ReadBool()
+			x.Visible = &t
+		case "press":
+			s.AddField("press")
+			x.Press = s.ReadBool()
+		case "token":
+			s.AddField("token")
+			if s.ReadNil() {
+				x.Token = nil
+				return
+			}
+			t := s.ReadString()
+			x.Token = &t
+		case "variables":
+			s.AddField("variables")
+			if s.ReadNil() {
+				x.Variables = nil
+				return
+			}
+			x.Variables = make(map[string]string)
+			s.ReadStringMap(func(key string) {
+				x.Variables[key] = s.ReadString()
+			})
+		case "classes":
+			s.AddField("classes")
+			if s.ReadNil() {
+				x.Classes = nil
+				return
+			}
+			x.Classes = s.ReadStringArray()
+		case "style":
+			if s.ReadNil() {
+				x.Style = nil
+				return
+			}
+			x.Style = &Style{}
+			x.Style.UnmarshalProtoJSON(s.WithField("style", true))
+		case "image":
+			s.AddField("image")
+			if s.ReadNil() {
+				x.Image = nil
+				return
+			}
+			t := s.ReadString()
+			x.Image = &t
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the Binding from JSON.
+func (x *Binding) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
@@ -6629,11 +10417,6 @@ func (x *Cue) MarshalProtoJSON(s *json.MarshalState) {
 		s.WriteObjectField("seconds")
 		s.WriteFloat32(x.Seconds)
 	}
-	if x.Delay != 0 || s.HasField("delay") {
-		s.WriteMoreIf(&wroteField)
-		s.WriteObjectField("delay")
-		s.WriteFloat32(x.Delay)
-	}
 	s.WriteObjectEnd()
 }
 
@@ -6660,15 +10443,313 @@ func (x *Cue) UnmarshalProtoJSON(s *json.UnmarshalState) {
 		case "seconds":
 			s.AddField("seconds")
 			x.Seconds = s.ReadFloat32()
-		case "delay":
-			s.AddField("delay")
-			x.Delay = s.ReadFloat32()
 		}
 	})
 }
 
 // UnmarshalJSON unmarshals the Cue from JSON.
 func (x *Cue) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the Timeline message to JSON.
+func (x *Timeline) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Id != "" || s.HasField("id") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("id")
+		s.WriteString(x.Id)
+	}
+	if x.Run != 0 || s.HasField("run") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("run")
+		s.WriteUint32(x.Run)
+	}
+	if x.Clock != 0 || s.HasField("clock") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("clock")
+		x.Clock.MarshalProtoJSON(s)
+	}
+	if len(x.Steps) > 0 || s.HasField("steps") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("steps")
+		s.WriteArrayStart()
+		var wroteElement bool
+		for _, element := range x.Steps {
+			s.WriteMoreIf(&wroteElement)
+			element.MarshalProtoJSON(s.WithField("steps"))
+		}
+		s.WriteArrayEnd()
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the Timeline to JSON.
+func (x *Timeline) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the Timeline message from JSON.
+func (x *Timeline) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "id":
+			s.AddField("id")
+			x.Id = s.ReadString()
+		case "run":
+			s.AddField("run")
+			x.Run = s.ReadUint32()
+		case "clock":
+			s.AddField("clock")
+			x.Clock.UnmarshalProtoJSON(s)
+		case "steps":
+			s.AddField("steps")
+			if s.ReadNil() {
+				x.Steps = nil
+				return
+			}
+			s.ReadArray(func() {
+				if s.ReadNil() {
+					x.Steps = append(x.Steps, nil)
+					return
+				}
+				v := &TimelineStep{}
+				v.UnmarshalProtoJSON(s.WithField("steps", false))
+				if s.Err() != nil {
+					return
+				}
+				x.Steps = append(x.Steps, v)
+			})
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the Timeline from JSON.
+func (x *Timeline) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the TimelineStep message to JSON.
+func (x *TimelineStep) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.At != 0 || s.HasField("at") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("at")
+		s.WriteFloat32(x.At)
+	}
+	if x.Measure != "" || s.HasField("measure") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("measure")
+		s.WriteString(x.Measure)
+	}
+	if len(x.Classes) > 0 || s.HasField("classes") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("classes")
+		s.WriteStringArray(x.Classes)
+	}
+	if x.Style != nil || s.HasField("style") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("style")
+		x.Style.MarshalProtoJSON(s.WithField("style"))
+	}
+	if x.Sound != "" || s.HasField("sound") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("sound")
+		s.WriteString(x.Sound)
+	}
+	if x.Seconds != 0 || s.HasField("seconds") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("seconds")
+		s.WriteFloat32(x.Seconds)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the TimelineStep to JSON.
+func (x *TimelineStep) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the TimelineStep message from JSON.
+func (x *TimelineStep) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "at":
+			s.AddField("at")
+			x.At = s.ReadFloat32()
+		case "measure":
+			s.AddField("measure")
+			x.Measure = s.ReadString()
+		case "classes":
+			s.AddField("classes")
+			if s.ReadNil() {
+				x.Classes = nil
+				return
+			}
+			x.Classes = s.ReadStringArray()
+		case "style":
+			if s.ReadNil() {
+				x.Style = nil
+				return
+			}
+			x.Style = &Style{}
+			x.Style.UnmarshalProtoJSON(s.WithField("style", true))
+		case "sound":
+			s.AddField("sound")
+			x.Sound = s.ReadString()
+		case "seconds":
+			s.AddField("seconds")
+			x.Seconds = s.ReadFloat32()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the TimelineStep from JSON.
+func (x *TimelineStep) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the Menu message to JSON.
+func (x *Menu) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Mode != 0 || s.HasField("mode") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("mode")
+		x.Mode.MarshalProtoJSON(s)
+	}
+	if x.OpenLabel != "" || s.HasField("openLabel") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("openLabel")
+		s.WriteString(x.OpenLabel)
+	}
+	if x.OpenRequest != 0 || s.HasField("openRequest") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("openRequest")
+		s.WriteUint32(x.OpenRequest)
+	}
+	if x.Priority != 0 || s.HasField("priority") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("priority")
+		s.WriteInt32(x.Priority)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the Menu to JSON.
+func (x *Menu) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the Menu message from JSON.
+func (x *Menu) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "mode":
+			s.AddField("mode")
+			x.Mode.UnmarshalProtoJSON(s)
+		case "open_label", "openLabel":
+			s.AddField("open_label")
+			x.OpenLabel = s.ReadString()
+		case "open_request", "openRequest":
+			s.AddField("open_request")
+			x.OpenRequest = s.ReadUint32()
+		case "priority":
+			s.AddField("priority")
+			x.Priority = s.ReadInt32()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the Menu from JSON.
+func (x *Menu) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the DocumentInput message to JSON.
+func (x *DocumentInput) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Placeholder != "" || s.HasField("placeholder") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("placeholder")
+		s.WriteString(x.Placeholder)
+	}
+	if x.SubmitLabel != "" || s.HasField("submitLabel") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("submitLabel")
+		s.WriteString(x.SubmitLabel)
+	}
+	if x.Control != 0 || s.HasField("control") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("control")
+		s.WriteUint64(x.Control)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the DocumentInput to JSON.
+func (x *DocumentInput) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the DocumentInput message from JSON.
+func (x *DocumentInput) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "placeholder":
+			s.AddField("placeholder")
+			x.Placeholder = s.ReadString()
+		case "submit_label", "submitLabel":
+			s.AddField("submit_label")
+			x.SubmitLabel = s.ReadString()
+		case "control":
+			s.AddField("control")
+			x.Control = s.ReadUint64()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the DocumentInput from JSON.
+func (x *DocumentInput) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
@@ -6947,6 +11028,205 @@ func (x *Dropdown) UnmarshalProtoJSON(s *json.UnmarshalState) {
 
 // UnmarshalJSON unmarshals the Dropdown from JSON.
 func (x *Dropdown) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the Range message to JSON.
+func (x *Range) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if len(x.Handles) > 0 || s.HasField("handles") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("handles")
+		s.WriteArrayStart()
+		var wroteElement bool
+		for _, element := range x.Handles {
+			s.WriteMoreIf(&wroteElement)
+			element.MarshalProtoJSON(s.WithField("handles"))
+		}
+		s.WriteArrayEnd()
+	}
+	if x.Min != 0 || s.HasField("min") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("min")
+		s.WriteFloat32(x.Min)
+	}
+	if x.Max != 0 || s.HasField("max") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("max")
+		s.WriteFloat32(x.Max)
+	}
+	if x.Step != 0 || s.HasField("step") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("step")
+		s.WriteFloat32(x.Step)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the Range to JSON.
+func (x *Range) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the Range message from JSON.
+func (x *Range) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "handles":
+			s.AddField("handles")
+			if s.ReadNil() {
+				x.Handles = nil
+				return
+			}
+			s.ReadArray(func() {
+				if s.ReadNil() {
+					x.Handles = append(x.Handles, nil)
+					return
+				}
+				v := &RangeHandle{}
+				v.UnmarshalProtoJSON(s.WithField("handles", false))
+				if s.Err() != nil {
+					return
+				}
+				x.Handles = append(x.Handles, v)
+			})
+		case "min":
+			s.AddField("min")
+			x.Min = s.ReadFloat32()
+		case "max":
+			s.AddField("max")
+			x.Max = s.ReadFloat32()
+		case "step":
+			s.AddField("step")
+			x.Step = s.ReadFloat32()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the Range from JSON.
+func (x *Range) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the RangeHandle message to JSON.
+func (x *RangeHandle) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Name != "" || s.HasField("name") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("name")
+		s.WriteString(x.Name)
+	}
+	if x.Value != 0 || s.HasField("value") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("value")
+		s.WriteFloat32(x.Value)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the RangeHandle to JSON.
+func (x *RangeHandle) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the RangeHandle message from JSON.
+func (x *RangeHandle) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "name":
+			s.AddField("name")
+			x.Name = s.ReadString()
+		case "value":
+			s.AddField("value")
+			x.Value = s.ReadFloat32()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the RangeHandle from JSON.
+func (x *RangeHandle) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the RangeEvent message to JSON.
+func (x *RangeEvent) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Phase != 0 || s.HasField("phase") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("phase")
+		x.Phase.MarshalProtoJSON(s)
+	}
+	if x.Handle != "" || s.HasField("handle") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("handle")
+		s.WriteString(x.Handle)
+	}
+	if len(x.Values) > 0 || s.HasField("values") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("values")
+		s.WriteFloat32Array(x.Values)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the RangeEvent to JSON.
+func (x *RangeEvent) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the RangeEvent message from JSON.
+func (x *RangeEvent) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "phase":
+			s.AddField("phase")
+			x.Phase.UnmarshalProtoJSON(s)
+		case "handle":
+			s.AddField("handle")
+			x.Handle = s.ReadString()
+		case "values":
+			s.AddField("values")
+			if s.ReadNil() {
+				x.Values = nil
+				return
+			}
+			x.Values = s.ReadFloat32Array()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the RangeEvent from JSON.
+func (x *RangeEvent) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
@@ -8576,6 +12856,11 @@ func (x *Screen) MarshalProtoJSON(s *json.MarshalState) {
 		}
 		s.WriteArrayEnd()
 	}
+	if x.Paused || s.HasField("paused") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("paused")
+		s.WriteBool(x.Paused)
+	}
 	s.WriteObjectEnd()
 }
 
@@ -8611,6 +12896,9 @@ func (x *Screen) UnmarshalProtoJSON(s *json.UnmarshalState) {
 				}
 				x.Trees = append(x.Trees, v)
 			})
+		case "paused":
+			s.AddField("paused")
+			x.Paused = s.ReadBool()
 		}
 	})
 }
@@ -8726,6 +13014,14 @@ func (x *UiInputEvent) MarshalProtoJSON(s *json.MarshalState) {
 			s.WriteMoreIf(&wroteField)
 			s.WriteObjectField("wheel")
 			ov.Wheel.MarshalProtoJSON(s.WithField("wheel"))
+		case *UiInputEvent_Range:
+			s.WriteMoreIf(&wroteField)
+			s.WriteObjectField("range")
+			ov.Range.MarshalProtoJSON(s.WithField("range"))
+		case *UiInputEvent_Row:
+			s.WriteMoreIf(&wroteField)
+			s.WriteObjectField("row")
+			s.WriteString(ov.Row)
 		}
 	}
 	s.WriteObjectEnd()
@@ -8780,12 +13076,513 @@ func (x *UiInputEvent) UnmarshalProtoJSON(s *json.UnmarshalState) {
 			}
 			ov.Wheel = &Wheel{}
 			ov.Wheel.UnmarshalProtoJSON(s.WithField("wheel", true))
+		case "range":
+			ov := &UiInputEvent_Range{}
+			x.Value = ov
+			if s.ReadNil() {
+				ov.Range = nil
+				return
+			}
+			ov.Range = &RangeEvent{}
+			ov.Range.UnmarshalProtoJSON(s.WithField("range", true))
+		case "row":
+			s.AddField("row")
+			ov := &UiInputEvent_Row{}
+			x.Value = ov
+			ov.Row = s.ReadString()
 		}
 	})
 }
 
 // UnmarshalJSON unmarshals the UiInputEvent from JSON.
 func (x *UiInputEvent) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the UiDocumentEvent message to JSON.
+func (x *UiDocumentEvent) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Player != 0 || s.HasField("player") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("player")
+		s.WriteInt32(x.Player)
+	}
+	if x.Node != "" || s.HasField("node") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("node")
+		s.WriteString(x.Node)
+	}
+	if x.Result != nil {
+		switch ov := x.Result.(type) {
+		case *UiDocumentEvent_Delivered:
+			s.WriteMoreIf(&wroteField)
+			s.WriteObjectField("delivered")
+			ov.Delivered.MarshalProtoJSON(s.WithField("delivered"))
+		case *UiDocumentEvent_Failed:
+			s.WriteMoreIf(&wroteField)
+			s.WriteObjectField("failed")
+			ov.Failed.MarshalProtoJSON(s.WithField("failed"))
+		}
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the UiDocumentEvent to JSON.
+func (x *UiDocumentEvent) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the UiDocumentEvent message from JSON.
+func (x *UiDocumentEvent) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "player":
+			s.AddField("player")
+			x.Player = s.ReadInt32()
+		case "node":
+			s.AddField("node")
+			x.Node = s.ReadString()
+		case "delivered":
+			ov := &UiDocumentEvent_Delivered{}
+			x.Result = ov
+			if s.ReadNil() {
+				ov.Delivered = nil
+				return
+			}
+			ov.Delivered = &DocumentDelivered{}
+			ov.Delivered.UnmarshalProtoJSON(s.WithField("delivered", true))
+		case "failed":
+			ov := &UiDocumentEvent_Failed{}
+			x.Result = ov
+			if s.ReadNil() {
+				ov.Failed = nil
+				return
+			}
+			ov.Failed = &DocumentFailed{}
+			ov.Failed.UnmarshalProtoJSON(s.WithField("failed", true))
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the UiDocumentEvent from JSON.
+func (x *UiDocumentEvent) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the DocumentDelivered message to JSON.
+func (x *DocumentDelivered) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Text != "" || s.HasField("text") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("text")
+		s.WriteString(x.Text)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the DocumentDelivered to JSON.
+func (x *DocumentDelivered) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the DocumentDelivered message from JSON.
+func (x *DocumentDelivered) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "text":
+			s.AddField("text")
+			x.Text = s.ReadString()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the DocumentDelivered from JSON.
+func (x *DocumentDelivered) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the DocumentFailed message to JSON.
+func (x *DocumentFailed) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Reason != 0 || s.HasField("reason") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("reason")
+		x.Reason.MarshalProtoJSON(s)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the DocumentFailed to JSON.
+func (x *DocumentFailed) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the DocumentFailed message from JSON.
+func (x *DocumentFailed) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "reason":
+			s.AddField("reason")
+			x.Reason.UnmarshalProtoJSON(s)
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the DocumentFailed from JSON.
+func (x *DocumentFailed) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the UiActionEvent message to JSON.
+func (x *UiActionEvent) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Player != 0 || s.HasField("player") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("player")
+		s.WriteInt32(x.Player)
+	}
+	if x.Action != 0 || s.HasField("action") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("action")
+		x.Action.MarshalProtoJSON(s)
+	}
+	if x.Phase != 0 || s.HasField("phase") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("phase")
+		x.Phase.MarshalProtoJSON(s)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the UiActionEvent to JSON.
+func (x *UiActionEvent) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the UiActionEvent message from JSON.
+func (x *UiActionEvent) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "player":
+			s.AddField("player")
+			x.Player = s.ReadInt32()
+		case "action":
+			s.AddField("action")
+			x.Action.UnmarshalProtoJSON(s)
+		case "phase":
+			s.AddField("phase")
+			x.Phase.UnmarshalProtoJSON(s)
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the UiActionEvent from JSON.
+func (x *UiActionEvent) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the UiOverlayEvent message to JSON.
+func (x *UiOverlayEvent) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Player != 0 || s.HasField("player") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("player")
+		s.WriteInt32(x.Player)
+	}
+	if x.Overlay != 0 || s.HasField("overlay") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("overlay")
+		x.Overlay.MarshalProtoJSON(s)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the UiOverlayEvent to JSON.
+func (x *UiOverlayEvent) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the UiOverlayEvent message from JSON.
+func (x *UiOverlayEvent) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "player":
+			s.AddField("player")
+			x.Player = s.ReadInt32()
+		case "overlay":
+			s.AddField("overlay")
+			x.Overlay.UnmarshalProtoJSON(s)
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the UiOverlayEvent from JSON.
+func (x *UiOverlayEvent) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the Bounds message to JSON.
+func (x *Bounds) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.X != 0 || s.HasField("x") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("x")
+		s.WriteInt32(x.X)
+	}
+	if x.Y != 0 || s.HasField("y") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("y")
+		s.WriteInt32(x.Y)
+	}
+	if x.Width != 0 || s.HasField("width") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("width")
+		s.WriteInt32(x.Width)
+	}
+	if x.Height != 0 || s.HasField("height") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("height")
+		s.WriteInt32(x.Height)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the Bounds to JSON.
+func (x *Bounds) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the Bounds message from JSON.
+func (x *Bounds) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "x":
+			s.AddField("x")
+			x.X = s.ReadInt32()
+		case "y":
+			s.AddField("y")
+			x.Y = s.ReadInt32()
+		case "width":
+			s.AddField("width")
+			x.Width = s.ReadInt32()
+		case "height":
+			s.AddField("height")
+			x.Height = s.ReadInt32()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the Bounds from JSON.
+func (x *Bounds) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the UiPlacementEvent message to JSON.
+func (x *UiPlacementEvent) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Player != 0 || s.HasField("player") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("player")
+		s.WriteInt32(x.Player)
+	}
+	if x.Screen != nil || s.HasField("screen") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("screen")
+		x.Screen.MarshalProtoJSON(s.WithField("screen"))
+	}
+	if x.Hud != nil || s.HasField("hud") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("hud")
+		x.Hud.MarshalProtoJSON(s.WithField("hud"))
+	}
+	if len(x.Measured) > 0 || s.HasField("measured") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("measured")
+		s.WriteArrayStart()
+		var wroteElement bool
+		for _, element := range x.Measured {
+			s.WriteMoreIf(&wroteElement)
+			element.MarshalProtoJSON(s.WithField("measured"))
+		}
+		s.WriteArrayEnd()
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the UiPlacementEvent to JSON.
+func (x *UiPlacementEvent) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the UiPlacementEvent message from JSON.
+func (x *UiPlacementEvent) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "player":
+			s.AddField("player")
+			x.Player = s.ReadInt32()
+		case "screen":
+			if s.ReadNil() {
+				x.Screen = nil
+				return
+			}
+			x.Screen = &Bounds{}
+			x.Screen.UnmarshalProtoJSON(s.WithField("screen", true))
+		case "hud":
+			if s.ReadNil() {
+				x.Hud = nil
+				return
+			}
+			x.Hud = &Bounds{}
+			x.Hud.UnmarshalProtoJSON(s.WithField("hud", true))
+		case "measured":
+			s.AddField("measured")
+			if s.ReadNil() {
+				x.Measured = nil
+				return
+			}
+			s.ReadArray(func() {
+				if s.ReadNil() {
+					x.Measured = append(x.Measured, nil)
+					return
+				}
+				v := &Measured{}
+				v.UnmarshalProtoJSON(s.WithField("measured", false))
+				if s.Err() != nil {
+					return
+				}
+				x.Measured = append(x.Measured, v)
+			})
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the UiPlacementEvent from JSON.
+func (x *UiPlacementEvent) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the Measured message to JSON.
+func (x *Measured) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Name != "" || s.HasField("name") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("name")
+		s.WriteString(x.Name)
+	}
+	if x.Bounds != nil || s.HasField("bounds") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("bounds")
+		x.Bounds.MarshalProtoJSON(s.WithField("bounds"))
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the Measured to JSON.
+func (x *Measured) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the Measured message from JSON.
+func (x *Measured) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "name":
+			s.AddField("name")
+			x.Name = s.ReadString()
+		case "bounds":
+			if s.ReadNil() {
+				x.Bounds = nil
+				return
+			}
+			x.Bounds = &Bounds{}
+			x.Bounds.UnmarshalProtoJSON(s.WithField("bounds", true))
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the Measured from JSON.
+func (x *Measured) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
@@ -8880,6 +13677,133 @@ func (m *Node) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 			return 0, err
 		}
 		i -= size
+	}
+	if len(m.Timelines) > 0 {
+		for iNdEx := len(m.Timelines) - 1; iNdEx >= 0; iNdEx-- {
+			size, err := m.Timelines[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+			i--
+			dAtA[i] = 0x3
+			i--
+			dAtA[i] = 0xc2
+		}
+	}
+	if m.List != nil {
+		size, err := m.List.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x3
+		i--
+		dAtA[i] = 0xba
+	}
+	if len(m.Bindings) > 0 {
+		for iNdEx := len(m.Bindings) - 1; iNdEx >= 0; iNdEx-- {
+			size, err := m.Bindings[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+			i--
+			dAtA[i] = 0x3
+			i--
+			dAtA[i] = 0xb2
+		}
+	}
+	if m.FollowsPlacement {
+		i = protobuf_go_lite.EncodeBool(dAtA, i, m.FollowsPlacement)
+		i--
+		dAtA[i] = 0x3
+		i--
+		dAtA[i] = 0xa0
+	}
+	if m.Frame != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Frame))
+		i--
+		dAtA[i] = 0x3
+		i--
+		dAtA[i] = 0x98
+	}
+	if len(m.Measure) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Measure)
+		i--
+		dAtA[i] = 0x3
+		i--
+		dAtA[i] = 0x92
+	}
+	if m.FollowsOverlay {
+		i = protobuf_go_lite.EncodeBool(dAtA, i, m.FollowsOverlay)
+		i--
+		dAtA[i] = 0x3
+		i--
+		dAtA[i] = 0x88
+	}
+	if m.Submits {
+		i = protobuf_go_lite.EncodeBool(dAtA, i, m.Submits)
+		i--
+		dAtA[i] = 0x3
+		i--
+		dAtA[i] = 0x80
+	}
+	if m.InitialFocus {
+		i = protobuf_go_lite.EncodeBool(dAtA, i, m.InitialFocus)
+		i--
+		dAtA[i] = 0x2
+		i--
+		dAtA[i] = 0xf8
+	}
+	if m.FocusOrder != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.FocusOrder))
+		i--
+		dAtA[i] = 0x2
+		i--
+		dAtA[i] = 0xf0
+	}
+	if len(m.GameActions) > 0 {
+		i = protobuf_go_lite.EncodeVarintPacked(dAtA, i, m.GameActions)
+		i--
+		dAtA[i] = 0x2
+		i--
+		dAtA[i] = 0xea
+	}
+	if len(m.DocumentText) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.DocumentText)
+		i--
+		dAtA[i] = 0x2
+		i--
+		dAtA[i] = 0xe2
+	}
+	if m.DocumentInput != nil {
+		size, err := m.DocumentInput.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x2
+		i--
+		dAtA[i] = 0xda
+	}
+	if m.Menu != nil {
+		size, err := m.Menu.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x2
+		i--
+		dAtA[i] = 0xd2
 	}
 	if len(m.Speaking) > 0 {
 		i = protobuf_go_lite.EncodeString(dAtA, i, m.Speaking)
@@ -9285,6 +14209,343 @@ func (m *Node_Dropdown) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	return len(dAtA) - i, nil
 }
 
+func (m *Node_Range) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *Node_Range) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	if m.Range != nil {
+		size, err := m.Range.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x3
+		i--
+		dAtA[i] = 0xaa
+	} else {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, 0)
+		i--
+		dAtA[i] = 0x3
+		i--
+		dAtA[i] = 0xaa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *List) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *List) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *List) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.FocusAt != nil {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(*m.FocusAt))
+		i--
+		dAtA[i] = 0x50
+	}
+	if len(m.Focus) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Focus)
+		i--
+		dAtA[i] = 0x4a
+	}
+	if len(m.Selected) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Selected)
+		i--
+		dAtA[i] = 0x42
+	}
+	if m.SelectedStyle != nil {
+		size, err := m.SelectedStyle.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x3a
+	}
+	if m.FocusStyle != nil {
+		size, err := m.FocusStyle.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x32
+	}
+	if len(m.Rows) > 0 {
+		for iNdEx := len(m.Rows) - 1; iNdEx >= 0; iNdEx-- {
+			size, err := m.Rows[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+			i--
+			dAtA[i] = 0x2a
+		}
+	}
+	if m.Total != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Total))
+		i--
+		dAtA[i] = 0x20
+	}
+	if m.First != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.First))
+		i--
+		dAtA[i] = 0x18
+	}
+	if m.RowHeight != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.RowHeight))))
+		i--
+		dAtA[i] = 0x15
+	}
+	if len(m.Row) > 0 {
+		for iNdEx := len(m.Row) - 1; iNdEx >= 0; iNdEx-- {
+			size, err := m.Row[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+			i--
+			dAtA[i] = 0xa
+		}
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *Row) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *Row) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *Row) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Fields) > 0 {
+		for k := range m.Fields {
+			v := m.Fields[k]
+			baseI := i
+			i = protobuf_go_lite.EncodeString(dAtA, i, v)
+			i--
+			dAtA[i] = 0x12
+			i = protobuf_go_lite.EncodeString(dAtA, i, k)
+			i--
+			dAtA[i] = 0xa
+			i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(baseI-i))
+			i--
+			dAtA[i] = 0x22
+		}
+	}
+	if len(m.Key) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Key)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *UiWindowEvent) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *UiWindowEvent) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *UiWindowEvent) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Focus) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Focus)
+		i--
+		dAtA[i] = 0x2a
+	}
+	if m.Count != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Count))
+		i--
+		dAtA[i] = 0x20
+	}
+	if m.First != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.First))
+		i--
+		dAtA[i] = 0x18
+	}
+	if len(m.Node) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Node)
+		i--
+		dAtA[i] = 0x12
+	}
+	if m.Player != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Player))
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *Binding) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *Binding) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *Binding) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Image != nil {
+		i = protobuf_go_lite.EncodeString(dAtA, i, *m.Image)
+		i--
+		dAtA[i] = 0x4a
+	}
+	if m.Style != nil {
+		size, err := m.Style.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x42
+	}
+	if len(m.Classes) > 0 {
+		for iNdEx := len(m.Classes) - 1; iNdEx >= 0; iNdEx-- {
+			i = protobuf_go_lite.EncodeString(dAtA, i, m.Classes[iNdEx])
+			i--
+			dAtA[i] = 0x3a
+		}
+	}
+	if len(m.Variables) > 0 {
+		for k := range m.Variables {
+			v := m.Variables[k]
+			baseI := i
+			i = protobuf_go_lite.EncodeString(dAtA, i, v)
+			i--
+			dAtA[i] = 0x12
+			i = protobuf_go_lite.EncodeString(dAtA, i, k)
+			i--
+			dAtA[i] = 0xa
+			i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(baseI-i))
+			i--
+			dAtA[i] = 0x32
+		}
+	}
+	if m.Token != nil {
+		i = protobuf_go_lite.EncodeString(dAtA, i, *m.Token)
+		i--
+		dAtA[i] = 0x2a
+	}
+	if m.Press {
+		i = protobuf_go_lite.EncodeBool(dAtA, i, m.Press)
+		i--
+		dAtA[i] = 0x20
+	}
+	if m.Visible != nil {
+		i = protobuf_go_lite.EncodeBool(dAtA, i, *m.Visible)
+		i--
+		dAtA[i] = 0x18
+	}
+	if m.Text != nil {
+		i = protobuf_go_lite.EncodeString(dAtA, i, *m.Text)
+		i--
+		dAtA[i] = 0x12
+	}
+	if len(m.Panel) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Panel)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
 func (m *Clock) MarshalVT() (dAtA []byte, err error) {
 	if m == nil {
 		return nil, nil
@@ -9482,11 +14743,6 @@ func (m *Cue) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
 	}
-	if m.Delay != 0 {
-		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.Delay))))
-		i--
-		dAtA[i] = 0x25
-	}
 	if m.Seconds != 0 {
 		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.Seconds))))
 		i--
@@ -9501,6 +14757,233 @@ func (m *Cue) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Number))
 		i--
 		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *Timeline) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *Timeline) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *Timeline) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Steps) > 0 {
+		for iNdEx := len(m.Steps) - 1; iNdEx >= 0; iNdEx-- {
+			size, err := m.Steps[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+			i--
+			dAtA[i] = 0x2a
+		}
+	}
+	if m.Clock != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Clock))
+		i--
+		dAtA[i] = 0x20
+	}
+	if m.Run != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Run))
+		i--
+		dAtA[i] = 0x10
+	}
+	if len(m.Id) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Id)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *TimelineStep) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *TimelineStep) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *TimelineStep) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Seconds != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.Seconds))))
+		i--
+		dAtA[i] = 0x35
+	}
+	if len(m.Sound) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Sound)
+		i--
+		dAtA[i] = 0x2a
+	}
+	if m.Style != nil {
+		size, err := m.Style.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x22
+	}
+	if len(m.Classes) > 0 {
+		for iNdEx := len(m.Classes) - 1; iNdEx >= 0; iNdEx-- {
+			i = protobuf_go_lite.EncodeString(dAtA, i, m.Classes[iNdEx])
+			i--
+			dAtA[i] = 0x1a
+		}
+	}
+	if len(m.Measure) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Measure)
+		i--
+		dAtA[i] = 0x12
+	}
+	if m.At != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.At))))
+		i--
+		dAtA[i] = 0xd
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *Menu) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *Menu) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *Menu) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Priority != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Priority))
+		i--
+		dAtA[i] = 0x20
+	}
+	if m.OpenRequest != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.OpenRequest))
+		i--
+		dAtA[i] = 0x18
+	}
+	if len(m.OpenLabel) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.OpenLabel)
+		i--
+		dAtA[i] = 0x12
+	}
+	if m.Mode != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Mode))
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *DocumentInput) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *DocumentInput) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *DocumentInput) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Control != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Control))
+		i--
+		dAtA[i] = 0x18
+	}
+	if len(m.SubmitLabel) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.SubmitLabel)
+		i--
+		dAtA[i] = 0x12
+	}
+	if len(m.Placeholder) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Placeholder)
+		i--
+		dAtA[i] = 0xa
 	}
 	return len(dAtA) - i, nil
 }
@@ -9728,6 +15211,158 @@ func (m *Dropdown) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 			i--
 			dAtA[i] = 0xa
 		}
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *Range) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *Range) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *Range) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Step != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.Step))))
+		i--
+		dAtA[i] = 0x25
+	}
+	if m.Max != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.Max))))
+		i--
+		dAtA[i] = 0x1d
+	}
+	if m.Min != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.Min))))
+		i--
+		dAtA[i] = 0x15
+	}
+	if len(m.Handles) > 0 {
+		for iNdEx := len(m.Handles) - 1; iNdEx >= 0; iNdEx-- {
+			size, err := m.Handles[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+			i--
+			dAtA[i] = 0xa
+		}
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *RangeHandle) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *RangeHandle) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *RangeHandle) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Value != 0 {
+		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.Value))))
+		i--
+		dAtA[i] = 0x15
+	}
+	if len(m.Name) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Name)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *RangeEvent) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *RangeEvent) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *RangeEvent) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Values) > 0 {
+		for iNdEx := len(m.Values) - 1; iNdEx >= 0; iNdEx-- {
+			f1 := math.Float32bits(float32(m.Values[iNdEx]))
+			i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(f1))
+		}
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(len(m.Values)*4))
+		i--
+		dAtA[i] = 0x1a
+	}
+	if len(m.Handle) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Handle)
+		i--
+		dAtA[i] = 0x12
+	}
+	if m.Phase != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Phase))
+		i--
+		dAtA[i] = 0x8
 	}
 	return len(dAtA) - i, nil
 }
@@ -11073,6 +16708,11 @@ func (m *Screen) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
 	}
+	if m.Paused {
+		i = protobuf_go_lite.EncodeBool(dAtA, i, m.Paused)
+		i--
+		dAtA[i] = 0x10
+	}
 	if len(m.Trees) > 0 {
 		for iNdEx := len(m.Trees) - 1; iNdEx >= 0; iNdEx-- {
 			size, err := m.Trees[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
@@ -11267,6 +16907,473 @@ func (m *UiInputEvent_Wheel) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	return len(dAtA) - i, nil
 }
 
+func (m *UiInputEvent_Range) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *UiInputEvent_Range) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	if m.Range != nil {
+		size, err := m.Range.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x42
+	} else {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, 0)
+		i--
+		dAtA[i] = 0x42
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *UiInputEvent_Row) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *UiInputEvent_Row) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	i = protobuf_go_lite.EncodeString(dAtA, i, m.Row)
+	i--
+	dAtA[i] = 0x4a
+	return len(dAtA) - i, nil
+}
+
+func (m *UiDocumentEvent) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *UiDocumentEvent) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *UiDocumentEvent) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if vtmsg, ok := m.Result.(interface {
+		MarshalToSizedBufferVT([]byte) (int, error)
+	}); ok {
+		size, err := vtmsg.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+	}
+	if len(m.Node) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Node)
+		i--
+		dAtA[i] = 0x12
+	}
+	if m.Player != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Player))
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *UiDocumentEvent_Delivered) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *UiDocumentEvent_Delivered) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	if m.Delivered != nil {
+		size, err := m.Delivered.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x1a
+	} else {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, 0)
+		i--
+		dAtA[i] = 0x1a
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *UiDocumentEvent_Failed) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *UiDocumentEvent_Failed) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	if m.Failed != nil {
+		size, err := m.Failed.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x22
+	} else {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, 0)
+		i--
+		dAtA[i] = 0x22
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *DocumentDelivered) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *DocumentDelivered) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *DocumentDelivered) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Text) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Text)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *DocumentFailed) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *DocumentFailed) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *DocumentFailed) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Reason != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Reason))
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *UiActionEvent) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *UiActionEvent) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *UiActionEvent) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Phase != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Phase))
+		i--
+		dAtA[i] = 0x18
+	}
+	if m.Action != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Action))
+		i--
+		dAtA[i] = 0x10
+	}
+	if m.Player != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Player))
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *UiOverlayEvent) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *UiOverlayEvent) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *UiOverlayEvent) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Overlay != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Overlay))
+		i--
+		dAtA[i] = 0x10
+	}
+	if m.Player != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Player))
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *Bounds) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *Bounds) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *Bounds) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Height != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Height))
+		i--
+		dAtA[i] = 0x20
+	}
+	if m.Width != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Width))
+		i--
+		dAtA[i] = 0x18
+	}
+	if m.Y != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Y))
+		i--
+		dAtA[i] = 0x10
+	}
+	if m.X != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.X))
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *UiPlacementEvent) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *UiPlacementEvent) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *UiPlacementEvent) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Measured) > 0 {
+		for iNdEx := len(m.Measured) - 1; iNdEx >= 0; iNdEx-- {
+			size, err := m.Measured[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+			i--
+			dAtA[i] = 0x22
+		}
+	}
+	if m.Hud != nil {
+		size, err := m.Hud.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x1a
+	}
+	if m.Screen != nil {
+		size, err := m.Screen.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x12
+	}
+	if m.Player != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Player))
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *Measured) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *Measured) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *Measured) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Bounds != nil {
+		size, err := m.Bounds.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x12
+	}
+	if len(m.Name) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Name)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
 func (m *UiRequest) MarshalVT() (dAtA []byte, err error) {
 	if m == nil {
 		return nil, nil
@@ -11389,6 +17496,35 @@ func (m *Node) SizeVT() (n int) {
 	}
 	n += protobuf_go_lite.SizeBoolNonZero(2, m.HideInChat)
 	n += protobuf_go_lite.SizeStringNonEmpty(2, m.Speaking)
+	if m.Menu != nil {
+		l = m.Menu.SizeVT()
+		n += protobuf_go_lite.SizeMessage(2, l)
+	}
+	if m.DocumentInput != nil {
+		l = m.DocumentInput.SizeVT()
+		n += protobuf_go_lite.SizeMessage(2, l)
+	}
+	n += protobuf_go_lite.SizeStringNonEmpty(2, m.DocumentText)
+	n += protobuf_go_lite.SizeVarintPacked(2, m.GameActions)
+	n += protobuf_go_lite.SizeVarintNonZero(2, m.FocusOrder)
+	n += protobuf_go_lite.SizeBoolNonZero(2, m.InitialFocus)
+	n += protobuf_go_lite.SizeBoolNonZero(2, m.Submits)
+	n += protobuf_go_lite.SizeBoolNonZero(2, m.FollowsOverlay)
+	n += protobuf_go_lite.SizeStringNonEmpty(2, m.Measure)
+	n += protobuf_go_lite.SizeVarintNonZero(2, m.Frame)
+	n += protobuf_go_lite.SizeBoolNonZero(2, m.FollowsPlacement)
+	for _, e := range m.Bindings {
+		l = e.SizeVT()
+		n += protobuf_go_lite.SizeMessage(2, l)
+	}
+	if m.List != nil {
+		l = m.List.SizeVT()
+		n += protobuf_go_lite.SizeMessage(2, l)
+	}
+	for _, e := range m.Timelines {
+		l = e.SizeVT()
+		n += protobuf_go_lite.SizeMessage(2, l)
+	}
 	n += len(m.unknownFields)
 	return n
 }
@@ -11453,6 +17589,112 @@ func (m *Node_Dropdown) SizeVT() (n int) {
 	return n
 }
 
+func (m *Node_Range) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Range != nil {
+		l = m.Range.SizeVT()
+		n += protobuf_go_lite.SizeMessage(2, l)
+	} else {
+		n += 3
+	}
+	return n
+}
+
+func (m *List) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	for _, e := range m.Row {
+		l = e.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	n += protobuf_go_lite.SizeFixed32NonZero(1, m.RowHeight)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.First)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Total)
+	for _, e := range m.Rows {
+		l = e.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	if m.FocusStyle != nil {
+		l = m.FocusStyle.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	if m.SelectedStyle != nil {
+		l = m.SelectedStyle.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Selected)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Focus)
+	n += protobuf_go_lite.SizeVarintPtr(1, m.FocusAt)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *Row) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Key)
+	for k, v := range m.Fields {
+		_ = k
+		_ = v
+		mapEntrySize := protobuf_go_lite.SizeStringValue(1, k) + protobuf_go_lite.SizeStringValue(1, v)
+		n += protobuf_go_lite.SizeMessage(1, mapEntrySize)
+	}
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *UiWindowEvent) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Player)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Node)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.First)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Count)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Focus)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *Binding) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Panel)
+	n += protobuf_go_lite.SizeStringPtr(1, m.Text)
+	n += protobuf_go_lite.SizeBoolPtr(1, m.Visible)
+	n += protobuf_go_lite.SizeBoolNonZero(1, m.Press)
+	n += protobuf_go_lite.SizeStringPtr(1, m.Token)
+	for k, v := range m.Variables {
+		_ = k
+		_ = v
+		mapEntrySize := protobuf_go_lite.SizeStringValue(1, k) + protobuf_go_lite.SizeStringValue(1, v)
+		n += protobuf_go_lite.SizeMessage(1, mapEntrySize)
+	}
+	n += protobuf_go_lite.SizeStringSlice(1, m.Classes)
+	if m.Style != nil {
+		l = m.Style.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	n += protobuf_go_lite.SizeStringPtr(1, m.Image)
+	n += len(m.unknownFields)
+	return n
+}
+
 func (m *Clock) SizeVT() (n int) {
 	if m == nil {
 		return 0
@@ -11508,7 +17750,69 @@ func (m *Cue) SizeVT() (n int) {
 	n += protobuf_go_lite.SizeVarintNonZero(1, m.Number)
 	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Sound)
 	n += protobuf_go_lite.SizeFixed32NonZero(1, m.Seconds)
-	n += protobuf_go_lite.SizeFixed32NonZero(1, m.Delay)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *Timeline) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Id)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Run)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Clock)
+	for _, e := range m.Steps {
+		l = e.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *TimelineStep) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeFixed32NonZero(1, m.At)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Measure)
+	n += protobuf_go_lite.SizeStringSlice(1, m.Classes)
+	if m.Style != nil {
+		l = m.Style.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Sound)
+	n += protobuf_go_lite.SizeFixed32NonZero(1, m.Seconds)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *Menu) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Mode)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.OpenLabel)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.OpenRequest)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Priority)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *DocumentInput) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Placeholder)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.SubmitLabel)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Control)
 	n += len(m.unknownFields)
 	return n
 }
@@ -11572,6 +17876,48 @@ func (m *Dropdown) SizeVT() (n int) {
 	_ = l
 	n += protobuf_go_lite.SizeStringSlice(1, m.Options)
 	n += protobuf_go_lite.SizeVarintNonZero(1, m.Selected)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *Range) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	for _, e := range m.Handles {
+		l = e.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	n += protobuf_go_lite.SizeFixed32NonZero(1, m.Min)
+	n += protobuf_go_lite.SizeFixed32NonZero(1, m.Max)
+	n += protobuf_go_lite.SizeFixed32NonZero(1, m.Step)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *RangeHandle) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Name)
+	n += protobuf_go_lite.SizeFixed32NonZero(1, m.Value)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *RangeEvent) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Phase)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Handle)
+	n += protobuf_go_lite.SizeFixed32Packed(1, m.Values)
 	n += len(m.unknownFields)
 	return n
 }
@@ -11988,6 +18334,7 @@ func (m *Screen) SizeVT() (n int) {
 		l = e.SizeVT()
 		n += protobuf_go_lite.SizeMessage(1, l)
 	}
+	n += protobuf_go_lite.SizeBoolNonZero(1, m.Paused)
 	n += len(m.unknownFields)
 	return n
 }
@@ -12076,6 +18423,175 @@ func (m *UiInputEvent_Wheel) SizeVT() (n int) {
 	return n
 }
 
+func (m *UiInputEvent_Range) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Range != nil {
+		l = m.Range.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	} else {
+		n += 2
+	}
+	return n
+}
+
+func (m *UiInputEvent_Row) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringValue(1, m.Row)
+	return n
+}
+
+func (m *UiDocumentEvent) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Player)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Node)
+	if vtmsg, ok := m.Result.(interface{ SizeVT() int }); ok {
+		n += vtmsg.SizeVT()
+	}
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *UiDocumentEvent_Delivered) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Delivered != nil {
+		l = m.Delivered.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	} else {
+		n += 2
+	}
+	return n
+}
+
+func (m *UiDocumentEvent_Failed) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Failed != nil {
+		l = m.Failed.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	} else {
+		n += 2
+	}
+	return n
+}
+
+func (m *DocumentDelivered) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Text)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *DocumentFailed) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Reason)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *UiActionEvent) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Player)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Action)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Phase)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *UiOverlayEvent) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Player)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Overlay)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *Bounds) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.X)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Y)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Width)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Height)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *UiPlacementEvent) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Player)
+	if m.Screen != nil {
+		l = m.Screen.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	if m.Hud != nil {
+		l = m.Hud.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	for _, e := range m.Measured {
+		l = e.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *Measured) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Name)
+	if m.Bounds != nil {
+		l = m.Bounds.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	n += len(m.unknownFields)
+	return n
+}
+
 func (m *UiRequest) SizeVT() (n int) {
 	if m == nil {
 		return 0
@@ -12091,7 +18607,15 @@ func (m *UiRequest) SizeVT() (n int) {
 	return n
 }
 
+func (x Frame) MarshalProtoText() string {
+	return x.String()
+}
+
 func (x ClockFormat) MarshalProtoText() string {
+	return x.String()
+}
+
+func (x TimelineClock) MarshalProtoText() string {
 	return x.String()
 }
 
@@ -12103,11 +18627,27 @@ func (x HeroLook) MarshalProtoText() string {
 	return x.String()
 }
 
+func (x GameAction) MarshalProtoText() string {
+	return x.String()
+}
+
+func (x ActionPhase) MarshalProtoText() string {
+	return x.String()
+}
+
+func (x Overlay) MarshalProtoText() string {
+	return x.String()
+}
+
 func (x HudPart) MarshalProtoText() string {
 	return x.String()
 }
 
 func (x Kind) MarshalProtoText() string {
+	return x.String()
+}
+
+func (x MenuMode) MarshalProtoText() string {
 	return x.String()
 }
 
@@ -12144,6 +18684,10 @@ func (x Flow) MarshalProtoText() string {
 }
 
 func (x Align) MarshalProtoText() string {
+	return x.String()
+}
+
+func (x DocumentFailure) MarshalProtoText() string {
 	return x.String()
 }
 
@@ -12277,6 +18821,13 @@ func (x *Node) MarshalProtoText() string {
 		} else {
 			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.Dropdown)
 		}
+	case *Node_Range:
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "range")
+		if body.Range == nil {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, &Range{})
+		} else {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.Range)
+		}
 	}
 	if x.Token != "" {
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "token")
@@ -12385,10 +18936,300 @@ func (x *Node) MarshalProtoText() string {
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "speaking")
 		protobuf_go_lite.TextWriteString(&sb, x.Speaking)
 	}
+	if x.Menu != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "menu")
+		protobuf_go_lite.TextWriteTextMarshaler(&sb, x.Menu)
+	}
+	if x.DocumentInput != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "document_input")
+		protobuf_go_lite.TextWriteTextMarshaler(&sb, x.DocumentInput)
+	}
+	if x.DocumentText != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "document_text")
+		protobuf_go_lite.TextWriteString(&sb, x.DocumentText)
+	}
+	if len(x.GameActions) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "game_actions")
+		for i, v := range x.GameActions {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			protobuf_go_lite.TextWriteStringer(&sb, GameAction(v))
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if x.FocusOrder != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "focus_order")
+		protobuf_go_lite.TextWriteUint(&sb, x.FocusOrder)
+	}
+	if x.InitialFocus != false {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "initial_focus")
+		protobuf_go_lite.TextWriteBool(&sb, x.InitialFocus)
+	}
+	if x.Submits != false {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "submits")
+		protobuf_go_lite.TextWriteBool(&sb, x.Submits)
+	}
+	if x.FollowsOverlay != false {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "follows_overlay")
+		protobuf_go_lite.TextWriteBool(&sb, x.FollowsOverlay)
+	}
+	if x.Measure != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "measure")
+		protobuf_go_lite.TextWriteString(&sb, x.Measure)
+	}
+	if x.Frame != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "frame")
+		protobuf_go_lite.TextWriteStringer(&sb, Frame(x.Frame))
+	}
+	if x.FollowsPlacement != false {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "follows_placement")
+		protobuf_go_lite.TextWriteBool(&sb, x.FollowsPlacement)
+	}
+	if len(x.Bindings) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "bindings")
+		for i, v := range x.Bindings {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			if v == nil {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, &Binding{})
+			} else {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, v)
+			}
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if x.List != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "list")
+		protobuf_go_lite.TextWriteTextMarshaler(&sb, x.List)
+	}
+	if len(x.Timelines) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "timelines")
+		for i, v := range x.Timelines {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			if v == nil {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, &Timeline{})
+			} else {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, v)
+			}
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
 
 func (x *Node) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *List) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "List")
+	if len(x.Row) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "row")
+		for i, v := range x.Row {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			if v == nil {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, &Node{})
+			} else {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, v)
+			}
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if x.RowHeight != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "row_height")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.RowHeight)
+	}
+	if x.First != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "first")
+		protobuf_go_lite.TextWriteUint(&sb, x.First)
+	}
+	if x.Total != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "total")
+		protobuf_go_lite.TextWriteUint(&sb, x.Total)
+	}
+	if len(x.Rows) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "rows")
+		for i, v := range x.Rows {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			if v == nil {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, &Row{})
+			} else {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, v)
+			}
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if x.FocusStyle != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "focus_style")
+		protobuf_go_lite.TextWriteTextMarshaler(&sb, x.FocusStyle)
+	}
+	if x.SelectedStyle != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "selected_style")
+		protobuf_go_lite.TextWriteTextMarshaler(&sb, x.SelectedStyle)
+	}
+	if x.Selected != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "selected")
+		protobuf_go_lite.TextWriteString(&sb, x.Selected)
+	}
+	if x.Focus != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "focus")
+		protobuf_go_lite.TextWriteString(&sb, x.Focus)
+	}
+	if x.FocusAt != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "focus_at")
+		protobuf_go_lite.TextWriteUint(&sb, *x.FocusAt)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *List) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *Row_FieldsEntry) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "FieldsEntry")
+	if x.Key != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "key")
+		protobuf_go_lite.TextWriteString(&sb, x.Key)
+	}
+	if x.Value != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "value")
+		protobuf_go_lite.TextWriteString(&sb, x.Value)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *Row_FieldsEntry) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *Row) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "Row")
+	if x.Key != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "key")
+		protobuf_go_lite.TextWriteString(&sb, x.Key)
+	}
+	if len(x.Fields) > 0 {
+		protobuf_go_lite.TextWriteMapStart(&sb, initialLen, "fields")
+		for _, k := range slices.Sorted(maps.Keys(x.Fields)) {
+			v := x.Fields[k]
+			protobuf_go_lite.TextWriteMapEntryPrefix(&sb)
+			protobuf_go_lite.TextWriteString(&sb, k)
+			protobuf_go_lite.TextWriteMapKeyValueSeparator(&sb)
+			protobuf_go_lite.TextWriteString(&sb, v)
+		}
+		protobuf_go_lite.TextWriteMapEnd(&sb)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *Row) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *UiWindowEvent) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "UiWindowEvent")
+	if x.Player != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "player")
+		protobuf_go_lite.TextWriteInt(&sb, x.Player)
+	}
+	if x.Node != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "node")
+		protobuf_go_lite.TextWriteString(&sb, x.Node)
+	}
+	if x.First != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "first")
+		protobuf_go_lite.TextWriteUint(&sb, x.First)
+	}
+	if x.Count != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "count")
+		protobuf_go_lite.TextWriteUint(&sb, x.Count)
+	}
+	if x.Focus != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "focus")
+		protobuf_go_lite.TextWriteString(&sb, x.Focus)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *UiWindowEvent) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *Binding_VariablesEntry) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "VariablesEntry")
+	if x.Key != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "key")
+		protobuf_go_lite.TextWriteString(&sb, x.Key)
+	}
+	if x.Value != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "value")
+		protobuf_go_lite.TextWriteString(&sb, x.Value)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *Binding_VariablesEntry) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *Binding) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "Binding")
+	if x.Panel != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "panel")
+		protobuf_go_lite.TextWriteString(&sb, x.Panel)
+	}
+	if x.Text != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "text")
+		protobuf_go_lite.TextWriteString(&sb, *x.Text)
+	}
+	if x.Visible != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "visible")
+		protobuf_go_lite.TextWriteBool(&sb, *x.Visible)
+	}
+	if x.Press != false {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "press")
+		protobuf_go_lite.TextWriteBool(&sb, x.Press)
+	}
+	if x.Token != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "token")
+		protobuf_go_lite.TextWriteString(&sb, *x.Token)
+	}
+	if len(x.Variables) > 0 {
+		protobuf_go_lite.TextWriteMapStart(&sb, initialLen, "variables")
+		for _, k := range slices.Sorted(maps.Keys(x.Variables)) {
+			v := x.Variables[k]
+			protobuf_go_lite.TextWriteMapEntryPrefix(&sb)
+			protobuf_go_lite.TextWriteString(&sb, k)
+			protobuf_go_lite.TextWriteMapKeyValueSeparator(&sb)
+			protobuf_go_lite.TextWriteString(&sb, v)
+		}
+		protobuf_go_lite.TextWriteMapEnd(&sb)
+	}
+	if len(x.Classes) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "classes")
+		for i, v := range x.Classes {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			protobuf_go_lite.TextWriteString(&sb, v)
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if x.Style != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "style")
+		protobuf_go_lite.TextWriteTextMarshaler(&sb, x.Style)
+	}
+	if x.Image != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "image")
+		protobuf_go_lite.TextWriteString(&sb, *x.Image)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *Binding) String() string {
 	return x.MarshalProtoText()
 }
 
@@ -12497,14 +19338,130 @@ func (x *Cue) MarshalProtoText() string {
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "seconds")
 		protobuf_go_lite.TextWriteFloat32(&sb, x.Seconds)
 	}
-	if x.Delay != 0 {
-		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "delay")
-		protobuf_go_lite.TextWriteFloat32(&sb, x.Delay)
-	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
 
 func (x *Cue) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *Timeline) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "Timeline")
+	if x.Id != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "id")
+		protobuf_go_lite.TextWriteString(&sb, x.Id)
+	}
+	if x.Run != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "run")
+		protobuf_go_lite.TextWriteUint(&sb, x.Run)
+	}
+	if x.Clock != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "clock")
+		protobuf_go_lite.TextWriteStringer(&sb, TimelineClock(x.Clock))
+	}
+	if len(x.Steps) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "steps")
+		for i, v := range x.Steps {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			if v == nil {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, &TimelineStep{})
+			} else {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, v)
+			}
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *Timeline) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *TimelineStep) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "TimelineStep")
+	if x.At != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "at")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.At)
+	}
+	if x.Measure != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "measure")
+		protobuf_go_lite.TextWriteString(&sb, x.Measure)
+	}
+	if len(x.Classes) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "classes")
+		for i, v := range x.Classes {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			protobuf_go_lite.TextWriteString(&sb, v)
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if x.Style != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "style")
+		protobuf_go_lite.TextWriteTextMarshaler(&sb, x.Style)
+	}
+	if x.Sound != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "sound")
+		protobuf_go_lite.TextWriteString(&sb, x.Sound)
+	}
+	if x.Seconds != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "seconds")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.Seconds)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *TimelineStep) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *Menu) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "Menu")
+	if x.Mode != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "mode")
+		protobuf_go_lite.TextWriteStringer(&sb, MenuMode(x.Mode))
+	}
+	if x.OpenLabel != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "open_label")
+		protobuf_go_lite.TextWriteString(&sb, x.OpenLabel)
+	}
+	if x.OpenRequest != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "open_request")
+		protobuf_go_lite.TextWriteUint(&sb, x.OpenRequest)
+	}
+	if x.Priority != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "priority")
+		protobuf_go_lite.TextWriteInt(&sb, x.Priority)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *Menu) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *DocumentInput) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "DocumentInput")
+	if x.Placeholder != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "placeholder")
+		protobuf_go_lite.TextWriteString(&sb, x.Placeholder)
+	}
+	if x.SubmitLabel != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "submit_label")
+		protobuf_go_lite.TextWriteString(&sb, x.SubmitLabel)
+	}
+	if x.Control != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "control")
+		protobuf_go_lite.TextWriteUint(&sb, x.Control)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *DocumentInput) String() string {
 	return x.MarshalProtoText()
 }
 
@@ -12611,6 +19568,84 @@ func (x *Dropdown) MarshalProtoText() string {
 }
 
 func (x *Dropdown) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *Range) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "Range")
+	if len(x.Handles) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "handles")
+		for i, v := range x.Handles {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			if v == nil {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, &RangeHandle{})
+			} else {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, v)
+			}
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if x.Min != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "min")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.Min)
+	}
+	if x.Max != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "max")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.Max)
+	}
+	if x.Step != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "step")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.Step)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *Range) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *RangeHandle) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "RangeHandle")
+	if x.Name != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "name")
+		protobuf_go_lite.TextWriteString(&sb, x.Name)
+	}
+	if x.Value != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "value")
+		protobuf_go_lite.TextWriteFloat32(&sb, x.Value)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *RangeHandle) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *RangeEvent) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "RangeEvent")
+	if x.Phase != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "phase")
+		protobuf_go_lite.TextWriteStringer(&sb, ActionPhase(x.Phase))
+	}
+	if x.Handle != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "handle")
+		protobuf_go_lite.TextWriteString(&sb, x.Handle)
+	}
+	if len(x.Values) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "values")
+		for i, v := range x.Values {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			protobuf_go_lite.TextWriteFloat32(&sb, v)
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *RangeEvent) String() string {
 	return x.MarshalProtoText()
 }
 
@@ -13247,6 +20282,10 @@ func (x *Screen) MarshalProtoText() string {
 		}
 		protobuf_go_lite.TextWriteListEnd(&sb)
 	}
+	if x.Paused != false {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "paused")
+		protobuf_go_lite.TextWriteBool(&sb, x.Paused)
+	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
 
@@ -13311,11 +20350,201 @@ func (x *UiInputEvent) MarshalProtoText() string {
 		} else {
 			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.Wheel)
 		}
+	case *UiInputEvent_Range:
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "range")
+		if body.Range == nil {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, &RangeEvent{})
+		} else {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.Range)
+		}
+	case *UiInputEvent_Row:
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "row")
+		protobuf_go_lite.TextWriteString(&sb, body.Row)
 	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
 
 func (x *UiInputEvent) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *UiDocumentEvent) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "UiDocumentEvent")
+	if x.Player != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "player")
+		protobuf_go_lite.TextWriteInt(&sb, x.Player)
+	}
+	if x.Node != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "node")
+		protobuf_go_lite.TextWriteString(&sb, x.Node)
+	}
+	switch body := x.Result.(type) {
+	case *UiDocumentEvent_Delivered:
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "delivered")
+		if body.Delivered == nil {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, &DocumentDelivered{})
+		} else {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.Delivered)
+		}
+	case *UiDocumentEvent_Failed:
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "failed")
+		if body.Failed == nil {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, &DocumentFailed{})
+		} else {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.Failed)
+		}
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *UiDocumentEvent) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *DocumentDelivered) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "DocumentDelivered")
+	if x.Text != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "text")
+		protobuf_go_lite.TextWriteString(&sb, x.Text)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *DocumentDelivered) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *DocumentFailed) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "DocumentFailed")
+	if x.Reason != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "reason")
+		protobuf_go_lite.TextWriteStringer(&sb, DocumentFailure(x.Reason))
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *DocumentFailed) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *UiActionEvent) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "UiActionEvent")
+	if x.Player != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "player")
+		protobuf_go_lite.TextWriteInt(&sb, x.Player)
+	}
+	if x.Action != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "action")
+		protobuf_go_lite.TextWriteStringer(&sb, GameAction(x.Action))
+	}
+	if x.Phase != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "phase")
+		protobuf_go_lite.TextWriteStringer(&sb, ActionPhase(x.Phase))
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *UiActionEvent) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *UiOverlayEvent) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "UiOverlayEvent")
+	if x.Player != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "player")
+		protobuf_go_lite.TextWriteInt(&sb, x.Player)
+	}
+	if x.Overlay != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "overlay")
+		protobuf_go_lite.TextWriteStringer(&sb, Overlay(x.Overlay))
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *UiOverlayEvent) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *Bounds) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "Bounds")
+	if x.X != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "x")
+		protobuf_go_lite.TextWriteInt(&sb, x.X)
+	}
+	if x.Y != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "y")
+		protobuf_go_lite.TextWriteInt(&sb, x.Y)
+	}
+	if x.Width != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "width")
+		protobuf_go_lite.TextWriteInt(&sb, x.Width)
+	}
+	if x.Height != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "height")
+		protobuf_go_lite.TextWriteInt(&sb, x.Height)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *Bounds) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *UiPlacementEvent) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "UiPlacementEvent")
+	if x.Player != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "player")
+		protobuf_go_lite.TextWriteInt(&sb, x.Player)
+	}
+	if x.Screen != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "screen")
+		protobuf_go_lite.TextWriteTextMarshaler(&sb, x.Screen)
+	}
+	if x.Hud != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "hud")
+		protobuf_go_lite.TextWriteTextMarshaler(&sb, x.Hud)
+	}
+	if len(x.Measured) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "measured")
+		for i, v := range x.Measured {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			if v == nil {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, &Measured{})
+			} else {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, v)
+			}
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *UiPlacementEvent) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *Measured) MarshalProtoText() string {
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "Measured")
+	if x.Name != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "name")
+		protobuf_go_lite.TextWriteString(&sb, x.Name)
+	}
+	if x.Bounds != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "bounds")
+		protobuf_go_lite.TextWriteTextMarshaler(&sb, x.Bounds)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *Measured) String() string {
 	return x.MarshalProtoText()
 }
 
@@ -13898,6 +21127,726 @@ func (m *Node) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			m.Speaking = v
+		case 42:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Menu", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if m.Menu == nil {
+				m.Menu = &Menu{}
+			}
+			if err := m.Menu.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 43:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field DocumentInput", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if m.DocumentInput == nil {
+				m.DocumentInput = &DocumentInput{}
+			}
+			if err := m.DocumentInput.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 44:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field DocumentText", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.DocumentText = v
+		case 45:
+			if wireType == 0 {
+				var v GameAction
+				var _v uint64
+				_v, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+				v = GameAction(_v)
+				if err != nil {
+					return err
+				}
+				m.GameActions = append(m.GameActions, v)
+			} else if wireType == 2 {
+				packedStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				iNdEx = packedStart
+				var elementCount int
+				elementCount = protobuf_go_lite.PackedVarintElementCount(dAtA[iNdEx:postIndex])
+				if elementCount != 0 && len(m.GameActions) == 0 {
+					m.GameActions = make([]GameAction, 0, elementCount)
+				}
+				for iNdEx < postIndex {
+					var v GameAction
+					var _v uint64
+					_v, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+					v = GameAction(_v)
+					if err != nil {
+						return err
+					}
+					m.GameActions = append(m.GameActions, v)
+				}
+			} else {
+				return fmt.Errorf("proto: wrong wireType = %d for field GameActions", wireType)
+			}
+		case 46:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field FocusOrder", wireType)
+			}
+			m.FocusOrder = 0
+			m.FocusOrder, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 47:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field InitialFocus", wireType)
+			}
+			var v bool
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintBool(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.InitialFocus = bool(v)
+		case 48:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Submits", wireType)
+			}
+			var v bool
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintBool(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Submits = bool(v)
+		case 49:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field FollowsOverlay", wireType)
+			}
+			var v bool
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintBool(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.FollowsOverlay = bool(v)
+		case 50:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Measure", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Measure = v
+		case 51:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Frame", wireType)
+			}
+			m.Frame = 0
+			var _v uint64
+			_v, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			m.Frame = Frame(_v)
+			if err != nil {
+				return err
+			}
+		case 52:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field FollowsPlacement", wireType)
+			}
+			var v bool
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintBool(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.FollowsPlacement = bool(v)
+		case 53:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Range", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if oneof, ok := m.Input.(*Node_Range); ok {
+				if err := oneof.Range.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+			} else {
+				v := &Range{}
+				if err := v.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+				m.Input = &Node_Range{Range: v}
+			}
+			iNdEx = postIndex
+		case 54:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Bindings", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Bindings = append(m.Bindings, &Binding{})
+			if err := m.Bindings[len(m.Bindings)-1].UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 55:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field List", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if m.List == nil {
+				m.List = &List{}
+			}
+			if err := m.List.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 56:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Timelines", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Timelines = append(m.Timelines, &Timeline{})
+			if err := m.Timelines[len(m.Timelines)-1].UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *List) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: List: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: List: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Row", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Row = append(m.Row, &Node{})
+			if err := m.Row[len(m.Row)-1].UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 2:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field RowHeight", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.RowHeight = float32(math.Float32frombits(v))
+		case 3:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field First", wireType)
+			}
+			m.First = 0
+			m.First, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 4:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Total", wireType)
+			}
+			m.Total = 0
+			m.Total, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 5:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Rows", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Rows = append(m.Rows, &Row{})
+			if err := m.Rows[len(m.Rows)-1].UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 6:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field FocusStyle", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if m.FocusStyle == nil {
+				m.FocusStyle = &Style{}
+			}
+			if err := m.FocusStyle.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 7:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field SelectedStyle", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if m.SelectedStyle == nil {
+				m.SelectedStyle = &Style{}
+			}
+			if err := m.SelectedStyle.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 8:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Selected", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Selected = v
+		case 9:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Focus", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Focus = v
+		case 10:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field FocusAt", wireType)
+			}
+			var v uint32
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.FocusAt = &v
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *Row) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: Row: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: Row: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Key", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Key = v
+		case 4:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Fields", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			iNdEx = msgStart
+			if m.Fields == nil {
+				m.Fields = make(map[string]string)
+			}
+			var mapkey string
+			var mapvalue string
+			for iNdEx < postIndex {
+				entryPreIndex := iNdEx
+				var wire uint64
+				wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				fieldNum := int32(wire >> 3)
+				if fieldNum == 1 {
+					mapkey, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+					if err != nil {
+						return err
+					}
+				} else if fieldNum == 2 {
+					mapvalue, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+					if err != nil {
+						return err
+					}
+				} else {
+					iNdEx = entryPreIndex
+					iNdEx, err = protobuf_go_lite.SkipWithin(dAtA, iNdEx, postIndex)
+					if err != nil {
+						return err
+					}
+				}
+			}
+			m.Fields[mapkey] = mapvalue
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *UiWindowEvent) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: UiWindowEvent: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: UiWindowEvent: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Player", wireType)
+			}
+			m.Player = 0
+			m.Player, iNdEx, err = protobuf_go_lite.DecodeVarintInt32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Node", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Node = v
+		case 3:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field First", wireType)
+			}
+			m.First = 0
+			m.First, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 4:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Count", wireType)
+			}
+			m.Count = 0
+			m.Count, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 5:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Focus", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Focus = v
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *Binding) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: Binding: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: Binding: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Panel", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Panel = v
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Text", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Text = &v
+		case 3:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Visible", wireType)
+			}
+			var v bool
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintBool(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			b := bool(v)
+			m.Visible = &b
+		case 4:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Press", wireType)
+			}
+			var v bool
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintBool(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Press = bool(v)
+		case 5:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Token", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Token = &v
+		case 6:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Variables", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			iNdEx = msgStart
+			if m.Variables == nil {
+				m.Variables = make(map[string]string)
+			}
+			var mapkey string
+			var mapvalue string
+			for iNdEx < postIndex {
+				entryPreIndex := iNdEx
+				var wire uint64
+				wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				fieldNum := int32(wire >> 3)
+				if fieldNum == 1 {
+					mapkey, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+					if err != nil {
+						return err
+					}
+				} else if fieldNum == 2 {
+					mapvalue, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+					if err != nil {
+						return err
+					}
+				} else {
+					iNdEx = entryPreIndex
+					iNdEx, err = protobuf_go_lite.SkipWithin(dAtA, iNdEx, postIndex)
+					if err != nil {
+						return err
+					}
+				}
+			}
+			m.Variables[mapkey] = mapvalue
+			iNdEx = postIndex
+		case 7:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Classes", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Classes = append(m.Classes, v)
+		case 8:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Style", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if m.Style == nil {
+				m.Style = &Style{}
+			}
+			if err := m.Style.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 9:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Image", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Image = &v
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
@@ -14233,9 +22182,138 @@ func (m *Cue) UnmarshalVT(dAtA []byte) error {
 			}
 			v = uint32(_v32)
 			m.Seconds = float32(math.Float32frombits(v))
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *Timeline) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: Timeline: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: Timeline: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Id", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Id = v
+		case 2:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Run", wireType)
+			}
+			m.Run = 0
+			m.Run, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
 		case 4:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Clock", wireType)
+			}
+			m.Clock = 0
+			var _v uint64
+			_v, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			m.Clock = TimelineClock(_v)
+			if err != nil {
+				return err
+			}
+		case 5:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Steps", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Steps = append(m.Steps, &TimelineStep{})
+			if err := m.Steps[len(m.Steps)-1].UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *TimelineStep) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: TimelineStep: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: TimelineStep: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
 			if wireType != 5 {
-				return fmt.Errorf("proto: wrong wireType = %d for field Delay", wireType)
+				return fmt.Errorf("proto: wrong wireType = %d for field At", wireType)
 			}
 			var v uint32
 			var _v32 uint32
@@ -14244,7 +22322,218 @@ func (m *Cue) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			v = uint32(_v32)
-			m.Delay = float32(math.Float32frombits(v))
+			m.At = float32(math.Float32frombits(v))
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Measure", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Measure = v
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Classes", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Classes = append(m.Classes, v)
+		case 4:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Style", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if m.Style == nil {
+				m.Style = &Style{}
+			}
+			if err := m.Style.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 5:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Sound", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Sound = v
+		case 6:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Seconds", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.Seconds = float32(math.Float32frombits(v))
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *Menu) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: Menu: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: Menu: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Mode", wireType)
+			}
+			m.Mode = 0
+			var _v uint64
+			_v, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			m.Mode = MenuMode(_v)
+			if err != nil {
+				return err
+			}
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field OpenLabel", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.OpenLabel = v
+		case 3:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field OpenRequest", wireType)
+			}
+			m.OpenRequest = 0
+			m.OpenRequest, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 4:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Priority", wireType)
+			}
+			m.Priority = 0
+			m.Priority, iNdEx, err = protobuf_go_lite.DecodeVarintInt32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *DocumentInput) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: DocumentInput: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: DocumentInput: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Placeholder", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Placeholder = v
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field SubmitLabel", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.SubmitLabel = v
+		case 3:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Control", wireType)
+			}
+			m.Control = 0
+			m.Control, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
@@ -14599,6 +22888,263 @@ func (m *Dropdown) UnmarshalVT(dAtA []byte) error {
 			m.Selected, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
 			if err != nil {
 				return err
+			}
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *Range) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: Range: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: Range: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Handles", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Handles = append(m.Handles, &RangeHandle{})
+			if err := m.Handles[len(m.Handles)-1].UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 2:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Min", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.Min = float32(math.Float32frombits(v))
+		case 3:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Max", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.Max = float32(math.Float32frombits(v))
+		case 4:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Step", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.Step = float32(math.Float32frombits(v))
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *RangeHandle) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: RangeHandle: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: RangeHandle: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Name", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Name = v
+		case 2:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Value", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.Value = float32(math.Float32frombits(v))
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *RangeEvent) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: RangeEvent: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: RangeEvent: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Phase", wireType)
+			}
+			m.Phase = 0
+			var _v uint64
+			_v, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			m.Phase = ActionPhase(_v)
+			if err != nil {
+				return err
+			}
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Handle", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Handle = v
+		case 3:
+			if wireType == 5 {
+				var v uint32
+				var _v32 uint32
+				_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				v = uint32(_v32)
+				v2 := float32(math.Float32frombits(v))
+				m.Values = append(m.Values, v2)
+			} else if wireType == 2 {
+				packedStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				iNdEx = packedStart
+				var elementCount int
+				elementCount = protobuf_go_lite.PackedFixedElementCount(dAtA[iNdEx:postIndex], 4)
+				if elementCount != 0 && len(m.Values) == 0 {
+					m.Values = make([]float32, 0, elementCount)
+				}
+				for iNdEx < postIndex {
+					var v uint32
+					var _v32 uint32
+					_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+					if err != nil {
+						return err
+					}
+					v = uint32(_v32)
+					v2 := float32(math.Float32frombits(v))
+					m.Values = append(m.Values, v2)
+				}
+			} else {
+				return fmt.Errorf("proto: wrong wireType = %d for field Values", wireType)
 			}
 		default:
 			iNdEx = preIndex
@@ -16651,6 +25197,16 @@ func (m *Screen) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			iNdEx = postIndex
+		case 2:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Paused", wireType)
+			}
+			var v bool
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintBool(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Paused = bool(v)
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
@@ -16856,6 +25412,624 @@ func (m *UiInputEvent) UnmarshalVT(dAtA []byte) error {
 					return err
 				}
 				m.Value = &UiInputEvent_Wheel{Wheel: v}
+			}
+			iNdEx = postIndex
+		case 8:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Range", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if oneof, ok := m.Value.(*UiInputEvent_Range); ok {
+				if err := oneof.Range.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+			} else {
+				v := &RangeEvent{}
+				if err := v.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+				m.Value = &UiInputEvent_Range{Range: v}
+			}
+			iNdEx = postIndex
+		case 9:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Row", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Value = &UiInputEvent_Row{Row: v}
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *UiDocumentEvent) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: UiDocumentEvent: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: UiDocumentEvent: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Player", wireType)
+			}
+			m.Player = 0
+			m.Player, iNdEx, err = protobuf_go_lite.DecodeVarintInt32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Node", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Node = v
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Delivered", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if oneof, ok := m.Result.(*UiDocumentEvent_Delivered); ok {
+				if err := oneof.Delivered.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+			} else {
+				v := &DocumentDelivered{}
+				if err := v.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+				m.Result = &UiDocumentEvent_Delivered{Delivered: v}
+			}
+			iNdEx = postIndex
+		case 4:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Failed", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if oneof, ok := m.Result.(*UiDocumentEvent_Failed); ok {
+				if err := oneof.Failed.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+			} else {
+				v := &DocumentFailed{}
+				if err := v.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+				m.Result = &UiDocumentEvent_Failed{Failed: v}
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *DocumentDelivered) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: DocumentDelivered: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: DocumentDelivered: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Text", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Text = v
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *DocumentFailed) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: DocumentFailed: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: DocumentFailed: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Reason", wireType)
+			}
+			m.Reason = 0
+			var _v uint64
+			_v, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			m.Reason = DocumentFailure(_v)
+			if err != nil {
+				return err
+			}
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *UiActionEvent) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: UiActionEvent: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: UiActionEvent: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Player", wireType)
+			}
+			m.Player = 0
+			m.Player, iNdEx, err = protobuf_go_lite.DecodeVarintInt32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 2:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Action", wireType)
+			}
+			m.Action = 0
+			var _v uint64
+			_v, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			m.Action = GameAction(_v)
+			if err != nil {
+				return err
+			}
+		case 3:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Phase", wireType)
+			}
+			m.Phase = 0
+			var _v uint64
+			_v, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			m.Phase = ActionPhase(_v)
+			if err != nil {
+				return err
+			}
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *UiOverlayEvent) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: UiOverlayEvent: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: UiOverlayEvent: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Player", wireType)
+			}
+			m.Player = 0
+			m.Player, iNdEx, err = protobuf_go_lite.DecodeVarintInt32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 2:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Overlay", wireType)
+			}
+			m.Overlay = 0
+			var _v uint64
+			_v, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			m.Overlay = Overlay(_v)
+			if err != nil {
+				return err
+			}
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *Bounds) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: Bounds: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: Bounds: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field X", wireType)
+			}
+			m.X = 0
+			m.X, iNdEx, err = protobuf_go_lite.DecodeVarintInt32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 2:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Y", wireType)
+			}
+			m.Y = 0
+			m.Y, iNdEx, err = protobuf_go_lite.DecodeVarintInt32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 3:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Width", wireType)
+			}
+			m.Width = 0
+			m.Width, iNdEx, err = protobuf_go_lite.DecodeVarintInt32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 4:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Height", wireType)
+			}
+			m.Height = 0
+			m.Height, iNdEx, err = protobuf_go_lite.DecodeVarintInt32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *UiPlacementEvent) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: UiPlacementEvent: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: UiPlacementEvent: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Player", wireType)
+			}
+			m.Player = 0
+			m.Player, iNdEx, err = protobuf_go_lite.DecodeVarintInt32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Screen", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if m.Screen == nil {
+				m.Screen = &Bounds{}
+			}
+			if err := m.Screen.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Hud", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if m.Hud == nil {
+				m.Hud = &Bounds{}
+			}
+			if err := m.Hud.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 4:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Measured", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Measured = append(m.Measured, &Measured{})
+			if err := m.Measured[len(m.Measured)-1].UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *Measured) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: Measured: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: Measured: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Name", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Name = v
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Bounds", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if m.Bounds == nil {
+				m.Bounds = &Bounds{}
+			}
+			if err := m.Bounds.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
 			}
 			iNdEx = postIndex
 		default:

@@ -450,6 +450,36 @@ func hudPart(value HudPart) uipb.HudPart {
 		return uipb.HudPart_HUD_PART_INVENTORY
 	case Crosshair:
 		return uipb.HudPart_HUD_PART_CROSSHAIR
+	case CastFailed:
+		return uipb.HudPart_HUD_PART_CAST_FAILED
+	case EventIndicators:
+		return uipb.HudPart_HUD_PART_EVENT_INDICATORS
+	case StatusIndicators:
+		return uipb.HudPart_HUD_PART_STATUS_INDICATORS
+	case KillFeed:
+		return uipb.HudPart_HUD_PART_KILL_FEED
+	case Objectives:
+		return uipb.HudPart_HUD_PART_OBJECTIVES
+	case Hints:
+		return uipb.HudPart_HUD_PART_HINTS
+	case OffscreenAttackers:
+		return uipb.HudPart_HUD_PART_OFFSCREEN_ATTACKERS
+	case DamagedTarget:
+		return uipb.HudPart_HUD_PART_DAMAGED_TARGET
+	case DamageReport:
+		return uipb.HudPart_HUD_PART_DAMAGE_REPORT
+	case TestingTools:
+		return uipb.HudPart_HUD_PART_TESTING_TOOLS
+	case PlaytestNotice:
+		return uipb.HudPart_HUD_PART_PLAYTEST_NOTICE
+	case ShopPrompt:
+		return uipb.HudPart_HUD_PART_SHOP_PROMPT
+	case UnitMarkers:
+		return uipb.HudPart_HUD_PART_UNIT_MARKERS
+	case FlexSlotNotice:
+		return uipb.HudPart_HUD_PART_FLEX_SLOT_NOTICE
+	case AbilityReminders:
+		return uipb.HudPart_HUD_PART_ABILITY_REMINDERS
 	case All:
 		return uipb.HudPart_HUD_PART_ALL
 	}

@@ -5,8 +5,17 @@
 // screen is live, freeing the cursor while one asks. A press runs the console
 // command that sends it to the server.
 
+import { GameAction } from '../../src/wasm/ui/ui.pb.js'
+import { actionCommand } from './data.js'
+import { ClassAction, gameActionCommand, GameActions } from './actions.js'
 import { Bridge } from './bridge.js'
-import { AddonLayouts, Drawing, inputCommand, pressCommand } from './draw.js'
+import {
+  AddonLayouts,
+  Drawing,
+  inputCommand,
+  pressCommand,
+  windowCommand,
+} from './draw.js'
 import { StockGuard } from './guard.js'
 import { ScreenHold } from './hold.js'
 import { gameHud, mountInterfaceLayer } from './mount.js'
@@ -16,9 +25,20 @@ import {
   Cursor,
   cursorAsks,
   cursorFreed,
+  gameActionMods,
   heroInHud,
   hiddenParts,
+  overlayMods,
+  placementMods,
 } from './hud.js'
+import type { MenuHost } from './menu.js'
+import {
+  overlayCommand,
+  OverlayFollow,
+  OverlayReader,
+  stockOf,
+} from './overlay.js'
+import { PlacementFollow } from './placement.js'
 
 /**
  * defaultBridge is the relay page a package without the session's boot script
@@ -37,6 +57,51 @@ const root = mountInterfaceLayer(
 // global sound call. Presses and edits go to the host as console commands, and
 // each mod's layouts load from the content addon its tree names.
 const layouts = new AddonLayouts()
+const cursor = new Cursor((event, ...values) => {
+  $.DispatchEvent(event, ...values)
+}, game)
+// menuHost tells the menus and the game actions when a stock overlay has the
+// player's input, and following mods hear which one it is.
+const overlays = new OverlayReader(game)
+const following = new OverlayFollow(
+  () => overlays.read(),
+  (mod, overlay) =>
+    $.DispatchEvent('CitadelConCommand', overlayCommand(mod, overlay)),
+  (seconds, callback) => {
+    $.Schedule(seconds, callback)
+  },
+)
+const menuHost: MenuHost = {
+  allowed: () => stock.allowed(),
+  stock: () => stockOf(overlays.read()),
+  capture: (open) => cursor.menuCapture(open),
+  resume: () => {
+    $.DispatchEvent('CitadelResumePlaying', game)
+  },
+}
+const actions = new GameActions(
+  (mod, action, phase) =>
+    $.DispatchEvent('CitadelConCommand', gameActionCommand(mod, action, phase)),
+  menuHost,
+  (seconds, callback) => {
+    $.Schedule(seconds, callback)
+  },
+)
+// The game marks its context action panel with gDetailView while Extra Info
+// is held. The panel is found again once the game replaces it.
+let detailPanel: Panel | null = null
+const extraInfo = new ClassAction(
+  GameAction.EXTRA_INFO,
+  () => {
+    if (!detailPanel?.IsValid())
+      detailPanel = game.FindChildTraverse('context_action_container')
+    return detailPanel?.BHasClass('gDetailView') ?? false
+  },
+  actions,
+  (seconds, callback) => {
+    $.Schedule(seconds, callback)
+  },
+)
 const drawing = new Drawing(
   {
     CreatePanel: (...args: Parameters<typeof $.CreatePanel>) =>
@@ -57,10 +122,31 @@ const drawing = new Drawing(
     Localize: (token: string, panel: object) => $.Localize(token, panel),
   },
   root,
-  (mod, node) => $.DispatchEvent('CitadelConCommand', pressCommand(mod, node)),
+  (mod, node, action) =>
+    $.DispatchEvent(
+      'CitadelConCommand',
+      action === undefined
+        ? pressCommand(mod, node)
+        : actionCommand(mod, node, action, ''),
+    ),
   layouts,
   (mod, node, value) =>
     $.DispatchEvent('CitadelConCommand', inputCommand(mod, node, value)),
+  menuHost,
+  (mod, node, first, count, focus) =>
+    $.DispatchEvent(
+      'CitadelConCommand',
+      windowCommand(mod, node, first, count, focus),
+    ),
+)
+// placing tells each mod whose root follows placement where the screen put
+// its interface.
+const placing = new PlacementFollow(
+  () => drawing.placement(),
+  (line) => $.DispatchEvent('CitadelConCommand', line),
+  (seconds, callback) => {
+    $.Schedule(seconds, callback)
+  },
 )
 const stock = new StockGuard(
   game,
@@ -101,31 +187,46 @@ const hold = new ScreenHold({
 // tooltips and windows the mods' panels opened and the sounds they started.
 for (const event of ['CitadelDisconnectFromGame', 'GameSystemGameShutdown']) {
   $.RegisterForUnhandledEvent(event, () => {
+    // End every press and give back what the screen held.
     stock.leave()
+    actions.cancel()
+    following.follow(new Set())
+    placing.follow(new Map())
     drawing.release()
     hold.check()
+    cursor.set(false, 0)
     return false
   })
 }
-const cursor = new Cursor((event, ...values) => {
-  $.DispatchEvent(event, ...values)
-}, game)
 $.RegisterForUnhandledEvent('CitadelHudUpdate', () => {
   cursor.hero(heroInHud(game))
+})
+$.RegisterForUnhandledEvent('CitadelScoreboardToggle', (pressed: boolean) => {
+  drawing.scoreboard(pressed)
+  actions.change(GameAction.SCOREBOARD, pressed)
+  return false
 })
 new Bridge(
   context.FindChildTraverse('ModlockUiState')!,
   // The session's boot script names the page for its relay and port.
   context.GetAttributeString('modlock_bridge', defaultBridge),
   (screen) => {
+    // The game actions follow the roots that ask for them.
+    const followed = gameActionMods(screen)
+    actions.follow(followed)
+    extraInfo.follow(followed)
+
+    // Each other part of the renderer follows what the new screen asks of it.
     layouts.follow(screen)
+    following.follow(overlayMods(screen))
     stock.screen(
       screen ? hiddenParts(screen) : null,
       abilityBarMods(screen),
       abilityRows(screen),
     )
-    hold.show(screen)
     cursor.set(cursorFreed(screen), cursorAsks(screen))
+    hold.show(screen)
+    placing.follow(placementMods(screen))
   },
   (command) => $.DispatchEvent('CitadelConCommand', command),
   () => {

@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "modlock/gameinterop/connection_tracker.h"
+#include "wasm/build.h"
 #include "wasm/wasm_plugin.h"
 
 namespace modlock::wasm {
@@ -29,6 +30,26 @@ constexpr std::string_view kInputCommand = "modlockinput ";
 // press back to its mod: "modlockaction <mod> <node> <action> [payload]",
 // with the rest as UiTrees::Action reads it.
 constexpr std::string_view kActionCommand = "modlockaction ";
+
+// kGameActionCommand starts the console command a player's game sends at
+// each phase of a game action the mod's root follows: "modlockgame <mod>
+// <action> <phase>", as UiTrees::GameAction reads it.
+constexpr std::string_view kGameActionCommand = "modlockgame ";
+
+// kOverlayCommand starts the console command a player's game sends when a
+// different stock overlay holds the player's input: "modlockoverlay <mod>
+// <overlay>", as UiTrees::Overlay reads it.
+constexpr std::string_view kOverlayCommand = "modlockoverlay ";
+
+// kPlacementCommand starts the console command a player's game sends when the
+// placement a mod's root follows changes: "modlockplacement <mod> <report>", as
+// UiTrees::Placement reads the report.
+constexpr std::string_view kPlacementCommand = "modlockplacement ";
+
+// kWindowCommand starts the console command a player's game sends when the
+// run of a list's rows near its visible box changes: "modlockwindow <mod>
+// <node> <first> <count>", as UiTrees::Window reads the rest.
+constexpr std::string_view kWindowCommand = "modlockwindow ";
 
 // kHandoffLimit is the most bytes of handoff state a mod holds for the game
 // or for one player.
@@ -185,6 +206,58 @@ bool WasmPlugin::Command(int32_t slot, std::string_view raw_line) {
     return true;
   }
 
+  if (line.starts_with(kGameActionCommand)) {
+    // A game action names this mod, then the action and its phase.
+    const auto sent = line.substr(kGameActionCommand.size());
+    const auto space = sent.find(' ');
+    if (space == std::string_view::npos || sent.substr(0, space) != slug_) {
+      return false;
+    }
+    if (auto refused = GameAction(slot, sent.substr(space + 1)); !refused) {
+      Log(refused.error());
+    }
+    return true;
+  }
+
+  if (line.starts_with(kOverlayCommand)) {
+    // An overlay report names this mod, then the overlay.
+    const auto sent = line.substr(kOverlayCommand.size());
+    const auto space = sent.find(' ');
+    if (space == std::string_view::npos || sent.substr(0, space) != slug_) {
+      return false;
+    }
+    if (auto refused = Overlay(slot, sent.substr(space + 1)); !refused) {
+      Log(refused.error());
+    }
+    return true;
+  }
+
+  if (line.starts_with(kPlacementCommand)) {
+    // A placement report names this mod, then what changed.
+    const auto sent = line.substr(kPlacementCommand.size());
+    const auto space = sent.find(' ');
+    if (space == std::string_view::npos || sent.substr(0, space) != slug_) {
+      return false;
+    }
+    if (auto refused = Placement(slot, sent.substr(space + 1)); !refused) {
+      Log(refused.error());
+    }
+    return true;
+  }
+
+  if (line.starts_with(kWindowCommand)) {
+    // A window names this mod, then the list and its rows.
+    const auto sent = line.substr(kWindowCommand.size());
+    const auto space = sent.find(' ');
+    if (space == std::string_view::npos || sent.substr(0, space) != slug_) {
+      return false;
+    }
+    if (auto refused = Window(slot, sent.substr(space + 1)); !refused) {
+      Log(refused.error());
+    }
+    return true;
+  }
+
   // Then the free for all, then the mod, may claim the command.
   if (game_.FreeForAllCommand(line)) {
     return true;
@@ -269,6 +342,7 @@ void WasmPlugin::Away(int32_t slot) {
 
 void WasmPlugin::DropUi(int32_t slot) {
   // Forget the player's interface, and reset what observers drew of it.
+  host_.documents.Cancel(slot, ui_.DocumentControl(slot));
   if (!ui_.Drop(slot)) {
     return;
   }
@@ -339,10 +413,16 @@ wasm::Reply WasmPlugin::Call(const wasm::Call& call) {
 }
 
 std::expected<void, std::string> WasmPlugin::ApplyUi(const wasm::ui::UiRequest& request) {
-  if (auto applied = ui_.Apply(request.player(), request.change()); !applied) {
+  const auto slot = request.player();
+  const auto previous = ui_.DocumentControl(slot);
+  std::optional<ui::Change> stamped;
+  if (auto applied = ui_.Apply(slot, request.change(), &stamped); !applied) {
     return applied;
   }
-  ShowUi(request.player(), request.change());
+  if (previous != ui_.DocumentControl(slot)) {
+    host_.documents.Cancel(slot, previous);
+  }
+  ShowUi(slot, stamped ? *stamped : request.change());
   return {};
 }
 
@@ -379,7 +459,9 @@ std::expected<wasm::ServiceCallStarted, std::string> WasmPlugin::StartServiceCal
   // Hand the call to the service's late extension, or answer it now from
   // its extension. A service nobody provides is never asked.
   const auto& service = request.service();
-  if (auto late = host_.late_extensions.find(service); late != host_.late_extensions.end()) {
+  if (service == wasm::kWorkerService && host_.workers.Selects(name_, slug_)) {
+    PostToWorker(request.method(), request.payload(), std::move(started->reply));
+  } else if (auto late = host_.late_extensions.find(service); late != host_.late_extensions.end()) {
     late->second(name_, request.method(), request.payload(), std::move(started->reply));
   } else if (auto found = host_.extensions.find(service); found != host_.extensions.end()) {
     started->reply(found->second(name_, request.method(), request.payload()));
@@ -388,6 +470,38 @@ std::expected<wasm::ServiceCallStarted, std::string> WasmPlugin::StartServiceCal
                         "this host provides no service " + service);
   }
   return reply;
+}
+
+void WasmPlugin::PostToWorker(const std::string& script, std::string payload, WasmReply reply) {
+  // Start the worker the first request names, from the script the mod
+  // ships, and again after its store trapped on a request.
+  auto found = workers_.find(script);
+  if (found != workers_.end() && found->second->Trapped()) {
+    workers_.erase(found);
+    found = workers_.end();
+  }
+  if (found == workers_.end()) {
+    // A worker's script runs in the interpreter of the mod's language: the
+    // mod's own module when it is interpreted, which the worker takes as a
+    // copy, and QuickJS for a compiled mod, whose module runs no other
+    // script. The worker reads the script and the interpreter on its thread.
+    wasm::Worker::ModuleSource module;
+    if (manifest_.runtime() == wasm::Manifest::RUNTIME_WASM) {
+      module = [interpreters = host_.interpreters] {
+        return wasm::ReadInterpreter(wasm::Manifest::RUNTIME_QUICKJS, interpreters);
+      };
+    } else {
+      module = [copy = module_]() mutable -> std::expected<std::vector<uint8_t>, std::string> {
+        return std::move(copy);
+      };
+    }
+    found = workers_
+                .emplace(script, std::make_unique<wasm::Worker>(host_.runtime, std::move(module),
+                                                                script, Files(),
+                                                                name_ + " worker " + script))
+                .first;
+  }
+  found->second->Post(std::move(payload), std::move(reply));
 }
 
 std::expected<std::string, std::string> WasmPlugin::PlayerSetting(int32_t slot,

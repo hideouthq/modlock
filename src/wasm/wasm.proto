@@ -428,6 +428,11 @@ service Host {
   // concepts until called again, on top of those silenced for everyone.
   rpc SilencePlayerVoice(modlock.wasm.effects.SilencePlayerVoiceRequest) returns (Empty);
 
+  // HideCues replaces the mod's cue rules: each keeps the particle or sound
+  // it names from its viewers until called again, while the event that
+  // caused the cue still resolves. Stopping the mod shows every cue again.
+  rpc HideCues(modlock.wasm.effects.HideCuesRequest) returns (Empty);
+
   // ReadField reads one schema field of a live entity, such as the int32
   // m_iHealth of CBaseEntity. The host finds the field by name, so it
   // survives game updates that move it, and refuses an entity that is not of
@@ -879,6 +884,26 @@ service Mod {
   // UiInput reports a change to an input in a player's interface.
   rpc UiInput(modlock.wasm.ui.UiInputEvent) returns (Empty);
 
+  // UiDocument reports the end of a submission from a player's document
+  // input, with its whole text or why it failed.
+  rpc UiDocument(modlock.wasm.ui.UiDocumentEvent) returns (Empty);
+
+  // UiAction reports a phase of a game action the root of a player's
+  // interface follows.
+  rpc UiAction(modlock.wasm.ui.UiActionEvent) returns (Empty);
+
+  // UiOverlay reports the stock overlay that now holds a player's input, to
+  // a mod whose root follows overlays.
+  rpc UiOverlay(modlock.wasm.ui.UiOverlayEvent) returns (Empty);
+
+  // UiPlacement reports where a player's screen places the mod's interface,
+  // to a mod whose root follows placement.
+  rpc UiPlacement(modlock.wasm.ui.UiPlacementEvent) returns (Empty);
+
+  // UiWindow reports the run of a list's rows a player's renderer asks for,
+  // which the mod answers by drawing that list's window.
+  rpc UiWindow(modlock.wasm.ui.UiWindowEvent) returns (Empty);
+
   // Serve calls a service the mod serves from the host.
   rpc Serve(ServiceCall) returns (ServiceReply);
 
@@ -1067,6 +1092,12 @@ message FrameEvent {
   // Controllers holds each watched player's controllers in every frame, with
   // the presses and releases since the mod's previous frame.
   repeated modlock.wasm.controllers.PlayerControllers controllers = 5;
+
+  // BudgetMicroseconds is the time this frame may take, counted from when the
+  // mod receives it, or zero when the host gives the mod no budget. A mod's
+  // library resumes its tasks until the budget runs out and leaves the rest
+  // for the next frame.
+  uint32 budget_microseconds = 6;
 }
 
 // CommandEvent carries one command line from a player: a chat line that

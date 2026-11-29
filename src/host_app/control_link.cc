@@ -12,7 +12,10 @@
 #include <array>
 #include <iostream>
 #include <optional>
+#include <string>
 #include <utility>
+
+#include "modlock/gameinterop/connection_tracker.h"
 
 namespace modlock::host_app {
 namespace {
@@ -23,6 +26,19 @@ constexpr uint32_t kMaxPacket = 10'000'000;
 // kMaxEvents bounds the events waiting for a slow controller; later events
 // are dropped.
 constexpr size_t kMaxEvents = 10'000;
+
+// FirstHuman returns the lowest slot of a human who has finished joining, or
+// -1 when none has. It reads the engine's connections, so it runs on the
+// engine thread.
+int32_t FirstHuman() {
+  for (int32_t slot = 0; slot < gameinterop::kMaxPlayerSlots; ++slot) {
+    const auto state = gameinterop::ConnectionTracker::StateForSlot(slot);
+    if (state.occupied && state.fully_connected && !state.is_bot) {
+      return slot;
+    }
+  }
+  return -1;
+}
 
 #if defined(_WIN32)
 constexpr intptr_t kNoSocket = static_cast<intptr_t>(INVALID_SOCKET);
@@ -159,10 +175,11 @@ std::expected<std::unique_ptr<ControlLink>, std::string> ControlLink::Dial(
 std::expected<void, std::string> ControlLink::Watch(EngineHost& engine) {
   // Player joins need the network system, which loads with the first world.
   auto world = engine.OnWorld(nullptr, [this, &engine](std::string_view map) {
-    // Report the ready world.
+    // Report the ready world, and watch its pause.
     control::HostEvent event;
     event.mutable_ready()->set_map(std::string(map));
     Push(std::move(event));
+    watching_ = true;
     if (joining_) {
       return;
     }
@@ -200,6 +217,7 @@ std::expected<void, std::string> ControlLink::Watch(EngineHost& engine) {
 }
 
 void ControlLink::RunRequests(WasmHost& mods) {
+  WatchPause(mods);
   if (!pending_.load(std::memory_order_acquire)) {
     return;
   }
@@ -303,6 +321,25 @@ void ControlLink::RunRequests(WasmHost& mods) {
         Push(std::move(event));
         break;
       }
+      case control::ControlRequest::kCommand: {
+        // Offer the command to the mods as the first human's, and report a
+        // command nobody took.
+        const auto& line = request.command();
+        std::string reason;
+        if (const auto slot = FirstHuman(); slot < 0) {
+          reason = "no player is in the game to send the command";
+        } else if (!mods.Command(slot, line)) {
+          reason = "no mod handled the command";
+        }
+        if (!reason.empty()) {
+          control::HostEvent event;
+          auto* failed = event.mutable_command_failed();
+          failed->set_line(line);
+          failed->set_reason(std::move(reason));
+          Push(std::move(event));
+        }
+        break;
+      }
       default:
         break;
     }
@@ -374,6 +411,28 @@ void ControlLink::SlowFrame(std::string_view mod, const wasm::profile::SlowFrame
   control::HostEvent event;
   event.mutable_slow_frame()->set_mod(std::string(mod));
   *event.mutable_slow_frame()->mutable_report() = report;
+  Push(std::move(event));
+}
+
+void ControlLink::WatchPause(WasmHost& mods) {
+  // Read the pause while the watch lasts; a failed read ends it, resuming.
+  if (!watching_) {
+    return;
+  }
+  auto paused = mods.Paused();
+  if (!paused) {
+    std::cerr << "control: the game's pause is unavailable: " << paused.error() << '\n';
+    watching_ = false;
+    paused = false;
+  }
+
+  // Report a change.
+  if (*paused == paused_) {
+    return;
+  }
+  paused_ = *paused;
+  control::HostEvent event;
+  event.mutable_paused()->set_paused(paused_);
   Push(std::move(event));
 }
 

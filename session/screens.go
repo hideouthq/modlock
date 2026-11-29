@@ -26,6 +26,8 @@ type Screens struct {
 	players map[int32]*control.PlayerJoined
 	// trees holds each mod's tree, per slot.
 	trees map[int32]trees
+	// paused is whether the game is paused, which every screen carries.
+	paused bool
 	// changed is closed and replaced whenever any player's screen changes.
 	changed chan struct{}
 }
@@ -42,7 +44,8 @@ func NewScreens(account uint64) *Screens {
 }
 
 // Handle follows one host event: a join that binds a person's slot, a leave
-// that frees it, or a mod's change to a player's interface.
+// that frees it, a mod's change to a player's interface, or the game pausing
+// or resuming.
 func (s *Screens) Handle(event *control.HostEvent) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -63,6 +66,12 @@ func (s *Screens) Handle(event *control.HostEvent) {
 			s.trees[update.GetSlot()] = mods
 		}
 		mods.apply(update.GetMod(), update.GetChange())
+	case event.GetPaused() != nil:
+		paused := event.GetPaused().GetPaused()
+		if paused == s.paused {
+			return
+		}
+		s.paused = paused
 	default:
 		return
 	}
@@ -100,7 +109,7 @@ func (s *Screens) notify() {
 func (s *Screens) Screen() (*ui.Screen, <-chan struct{}) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.trees[s.slot].screen(), s.changed
+	return s.pause(s.trees[s.slot].screen()), s.changed
 }
 
 // Player returns the screen of the person with the Steam ID account, whether
@@ -111,14 +120,21 @@ func (s *Screens) Player(account uint64) (*ui.Screen, bool, <-chan struct{}) {
 	defer s.mu.Unlock()
 	for slot, joined := range s.players {
 		if joined.GetSteamId() == account {
-			return s.trees[slot].screen(), true, s.changed
+			return s.pause(s.trees[slot].screen()), true, s.changed
 		}
 	}
-	return &ui.Screen{}, false, s.changed
+	return s.pause(&ui.Screen{}), false, s.changed
+}
+
+// pause marks screen with whether the game is paused. Callers hold mu.
+func (s *Screens) pause(screen *ui.Screen) *ui.Screen {
+	screen.Paused = s.paused
+	return screen
 }
 
 // Snapshot returns the events that bring new Screens to this one's state:
-// each person's join, then each tree as a reset change.
+// each person's join, then each tree as a reset change, then the pause while
+// the game is paused.
 func (s *Screens) Snapshot() []*control.HostEvent {
 	// Join each person, in slot order.
 	s.mu.Lock()
@@ -135,6 +151,10 @@ func (s *Screens) Snapshot() []*control.HostEvent {
 			update := &control.UiChanged{Mod: tree.GetMod(), Slot: slot, Change: change}
 			events = append(events, &control.HostEvent{Body: &control.HostEvent_Ui{Ui: update}})
 		}
+	}
+	if s.paused {
+		paused := &control.GamePaused{Paused: true}
+		events = append(events, &control.HostEvent{Body: &control.HostEvent_Paused{Paused: paused}})
 	}
 	return events
 }
@@ -187,8 +207,9 @@ func newGeneration() uint64 {
 	}
 }
 
-// screen returns the trees as a screen, in a stable order. The nodes are
-// shared, so callers do not change them.
+// screen returns the trees as a screen, in a stable order. Each list node
+// carries the window of rows its mod sent. The nodes are shared, so callers
+// do not change them.
 func (t trees) screen() *ui.Screen {
 	screen := &ui.Screen{}
 	for _, mod := range slices.Sorted(maps.Keys(t)) {

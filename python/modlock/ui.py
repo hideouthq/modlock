@@ -27,7 +27,11 @@ pulse or a blink.
 
 Inputs take a value from the player and call on_change with the player and the
 value the host checked: entry a line of text, slider a number in its range,
-toggle on or off, and dropdown the index of an option. The value the mod draws
+toggle on or off, and dropdown the index of an option. A range is a track with
+several named handles, such as a minimum, a favored value and a maximum; its
+on_change runs with every value as the player lets go of a handle, and its
+on_hold with each grab, release and cancellation by the handle's name, and its on_move with
+every value while the player drags, at most ten times a second. The value the mod draws
 is the truth; the player's edit shows until the mod's next value for that
 input differs from its last.
 
@@ -71,8 +75,15 @@ from typing import (
 from . import (
     _SCHEMA,  # pyright: ignore[reportPrivateUsage]
     HEROES,
+    ActionPhase,
+    Bounds,
+    GameAction,
+    Overlay,
     Player,
     PlayerReturnedEvent,
+    RangeEvent,
+    UiPlacementEvent,
+    UiWindowEvent,
     Wheel,
     _call,  # pyright: ignore[reportPrivateUsage]
     _serve_ui,  # pyright: ignore[reportPrivateUsage]
@@ -239,7 +250,10 @@ class Style(TypedDict, total=False):
 # Broker's window, "minimap_players" every player's icon on the minimap, the
 # player's own included, "inventory" the purchased items beside the stats,
 # "crosshair" the crosshair with its clip ring, ammo count and stamina pips,
-# and "all" the whole HUD but the mods' own interfaces, the game's tooltips and
+# "cast_failed" the notice of an ability the player could not cast,
+# "event_indicators" the icons and numbers the game floats at each event that
+# affects the player, "status_indicators" only those that name a crowd control
+# status, such as a stun, "kill_feed" the feed of kills and other match events, "objectives" the health of each team's objectives, "hints" the game's tips beside the crosshair, "offscreen_attackers" the markers at the screen's edge that point to an enemy out of view, "damaged_target" the badge and health bar of the enemy the player last hurt, "damage_report" the report of damage taken and dealt after a death, "testing_tools" the sandbox's test tools panel, "playtest_notice" the notice over a playtest build's HUD, "shop_prompt" the shop's sign and prompt while the player stands at a shop, "unit_markers" the markers with a distance over players and other units, "flex_slot_notice" the notice that a flex item slot unlocked, "ability_reminders" the reminders under the abilities to hold a key to unlock or upgrade one, and "all" the whole HUD but the mods' own interfaces, the game's tooltips and
 # its chat, for a screen that takes the player's whole view. Whatever a part
 # does not name stays.
 type HudPart = Literal[
@@ -257,6 +271,21 @@ type HudPart = Literal[
     "minimap_players",
     "inventory",
     "crosshair",
+    "cast_failed",
+    "event_indicators",
+    "status_indicators",
+    "kill_feed",
+    "objectives",
+    "hints",
+    "offscreen_attackers",
+    "damaged_target",
+    "damage_report",
+    "testing_tools",
+    "playtest_notice",
+    "shop_prompt",
+    "unit_markers",
+    "flex_slot_notice",
+    "ability_reminders",
     "all",
 ]
 
@@ -270,6 +299,23 @@ type Scaling = Literal["fit", "cover", "stretch", "fit_width", "fit_height", "no
 # round icon, "vertical" the hero grid's narrow portrait, "top_bar" the top
 # bar's portrait and "minimap" the minimap icon.
 type HeroLook = Literal["small", "card", "icon", "vertical", "top_bar", "minimap"]
+
+
+class TimelineStep(TypedDict, total=False):
+    """TimelineStep is one moment of a timeline, at seconds from its start, 0
+    to 60. From then on the elements whose measure the step names take its
+    look: class_ adds classes from the mod's sheets, separated by spaces, and
+    style is laid over each element's own, setting, as a hover does, only
+    what the element's style sets or what has a resting value. A step's look
+    replaces the look an earlier step gave the same measure. sound plays the
+    game's sound event, cut after seconds unless seconds is zero."""
+
+    at: Required[float]
+    measure: str
+    class_: str
+    style: Style
+    sound: str
+    seconds: float
 
 
 class AbilityTip(TypedDict):
@@ -302,7 +348,8 @@ class ElementProps(TypedDict, total=False):
     card shows instead, ability names an ability whose window shows instead of
     either, and hover_sound is the game's sound event played as the pointer
     enters, such as "UI.MainMenu.Hover". An element with any of them takes the
-    pointer, so the game behind it does not. enter is the style the element's
+    pointer, so the game behind it does not. measure names the element in the
+    placement reports of follow_placement. enter is the style the element's
     panel starts from when it first shows, exit the style it eases to as it
     leaves, and cycle swings it to another style and back while it shows."""
 
@@ -314,6 +361,7 @@ class ElementProps(TypedDict, total=False):
     item: str
     ability: AbilityTip
     hover_sound: str
+    measure: str
     enter: Style
     exit: Style
     cycle: Cycle
@@ -365,6 +413,145 @@ class SliderProps(InputProps, total=False):
     on_wheel: Callable[[Player, Wheel], object] | None
 
 
+class RangeHandle(TypedDict):
+    """RangeHandle is one handle of a range: its name, 1 to 64 letters,
+    digits, '_', '-' or '.', distinct within the range, and its value."""
+
+    name: str
+    value: float
+
+
+class RangeProps(InputProps, total=False):
+    """RangeProps make a track with one to eight handles the player drags,
+    in order, each a number from min to max, 0 to 1 unless set, stopping at
+    each step when step is set. A handle stops at its neighbors. While the
+    player holds a handle a redraw leaves the handles where the player has
+    them. Left and right step the active handle from the keyboard or a
+    controller, confirm makes the next handle active, and each step reports
+    every value at once, as a release. Changing the handles' names draws a
+    new range."""
+
+    handles: Required[Sequence[RangeHandle]]
+    min: float
+    max: float
+    step: float
+    on_change: Callable[[Player, list[float]], object] | None
+    on_hold: Callable[[Player, str, ActionPhase], object] | None
+    on_move: Callable[[Player, list[float]], object] | None
+
+
+class ListRow(TypedDict):
+    """ListRow is one row of a list: its key, 1 to 64 bytes, the rank and
+    sort text that order the rows, least rank first, then by key, and the
+    fields its template's "{field}" names show, at most
+    sixteen, each named by letters, digits and '_'."""
+
+    key: str
+    rank: NotRequired[float]
+    sort: NotRequired[str]
+    fields: NotRequired[Mapping[str, str]]
+
+
+class Rows:
+    """Rows are a list's rows in order, by rank, then sort, then key, keeping
+    the last row of each key. Rows already in that order with no key twice
+    are kept as they are, so ordering them costs one pass. A Rows does not
+    change: drawing the same Rows again costs the list's window, and a mod
+    changes a list's rows by drawing it with new Rows. The host takes at most
+    20,000 rows in a list."""
+
+    __slots__ = ("_at", "_order")
+
+    def __init__(self, rows: Iterable[ListRow] = ()) -> None:
+        """Rows orders rows."""
+        # Index the keys, noting whether the rows are in order with no key
+        # twice.
+        source = list(rows)
+        at: dict[str, int] = {}
+        ordered = True
+        for i, row in enumerate(source):
+            if row["key"] in at or (i > 0 and _row_order(source[i - 1]) > _row_order(row)):
+                ordered = False
+            at[row["key"]] = i
+
+        # Otherwise keep each key's last row, in order.
+        if not ordered:
+            source = sorted((source[i] for i in at.values()), key=_row_order)
+            at = {row["key"]: i for i, row in enumerate(source)}
+        self._order = source
+        self._at = at
+
+    def __len__(self) -> int:
+        """len returns how many rows there are."""
+        return len(self._order)
+
+
+def _row_order(row: ListRow) -> tuple[float, str, str]:
+    """_row_order is what orders a row: its rank, then sort, then key."""
+    return (row.get("rank", 0), row.get("sort", ""), row["key"])
+
+
+# _DEFAULT_WINDOW is what a list shows before the screen asks for a window:
+# the place of the first row, how many, and the key of the row with the
+# focus.
+_DEFAULT_WINDOW = (0, 50, "")
+
+# _MAX_WINDOW is the most rows a window holds.
+_MAX_WINDOW = 256
+
+
+def _fill_list(rows: Rows, window: tuple[int, int, str], selected: str | None) -> dict[str, Any]:
+    """_fill_list returns the window of a list's rows as the list node's
+    fields: the window moved back to end at the last row, the list's total,
+    the focused key with its place while the list holds it, and the selected
+    key only while the list holds it."""
+    first, count, focus = window
+    order, at = rows._order, rows._at  # pyright: ignore[reportPrivateUsage]
+    total = len(order)
+    count = min(count, _MAX_WINDOW, total)
+    first = min(first, total - count)
+    wire_rows: list[dict[str, Any]] = []
+    for row in order[first : first + count]:
+        fields = row.get("fields")
+        wire_rows.append(
+            {"key": row["key"], "fields": None if not fields else [{"key": k, "value": v} for k, v in fields.items()]}
+        )
+    return {
+        "first": first,
+        "total": total,
+        "rows": wire_rows,
+        "focus": focus or None,
+        "focus_at": at.get(focus) if focus else None,
+        "selected": selected if selected and selected in at else None,
+    }
+
+
+class ListProps(ElementProps, total=False):
+    """ListProps make a list that scrolls its rows, drawing only those in
+    view. row_height is each row's height in pixels, from 1 to 1000, and row
+    the template each row is drawn from: a panel, label or image holding at
+    most fifteen more, with no buttons or inputs. rows are the list's Rows.
+    The mod holds the rows, and the list's node carries only the window of
+    them the player's screen shows, which the screen asks for as the player
+    scrolls, so a list of ten thousand rows costs a draw what a list of a
+    hundred does.
+
+    The player focuses a row with the arrow keys or the controller, and
+    chooses it with Enter, the controller's confirm or a click, which calls
+    on_change with the row's key. The focus stays on its row as rows come and
+    go. The mod keeps the chosen row and draws it back as selected, which
+    shows while its row is in the list. focus_style and selected_style paint
+    the focused and the selected row over the row's own style."""
+
+    row_height: Required[float]
+    row: Required["Child"]
+    rows: Required[Rows]
+    selected: str
+    focus_style: Style
+    selected_style: Style
+    on_change: Callable[[Player, str], object] | None
+
+
 class ToggleProps(InputProps, total=False):
     """ToggleProps make a box the player checks, labeled by its text
     children."""
@@ -412,13 +599,42 @@ class ButtonProps(ElementProps, total=False):
 class LayoutProps(TypedDict, total=False):
     """LayoutProps load a layout from the mod's content addon: src is its path
     there, such as "shop.xml", and data is the JSON value its script reads
-    with Modlock.data."""
+    with Modlock.data. measure names the layout in the placement reports of
+    follow_placement.
+
+    bindings name panels of the layout by id and set each one's text,
+    visibility, classes, style or image, or take its presses, while the layout keeps its own fonts,
+    art and localization. A property a binding leaves unset keeps the
+    layout's own value. A layout with bindings takes presses only from its
+    bindings that have on_press."""
 
     key: str | int
     class_: str
     style: Style
     src: Required[str]
     data: object
+    measure: str
+    bindings: Mapping[str, "Binding"]
+
+
+class Binding(TypedDict, total=False):
+    """Binding sets one named panel of a layout: text replaces its text, or
+    token with the game's text for it in the player's language, each {s:name}
+    place filled from variables. visible shows or hides it, class_ adds
+    classes from the layout's sheets, and style sets its inline style. A
+    property the binding drops returns to the author's value, except src,
+    which sets an image's picture from the game's content and stays until the
+    layout loads again, since the game cannot read a picture back. on_press
+    runs with the player who pressed it."""
+
+    text: str
+    token: str
+    variables: Mapping[str, str | float]
+    visible: bool
+    class_: str
+    style: Style
+    src: str
+    on_press: Callable[[Player], object] | None
 
 
 class Element:
@@ -509,6 +725,18 @@ def slider(**props: Unpack[SliderProps]) -> Element:
     return Element("slider", props)
 
 
+def range_(**props: Unpack[RangeProps]) -> Element:
+    """range_ is a track with several handles the player drags."""
+    return Element("range", props)
+
+
+def list_(**props: Unpack[ListProps]) -> Element:
+    """list_ scrolls rows far more numerous than an interface's nodes may be,
+    such as a leaderboard of every player; the player's game builds panels
+    only for the rows in view."""
+    return Element("list", props)
+
+
 def toggle(**props: Unpack[ToggleProps]) -> Parent:
     """toggle is a box the player checks, labeled by its text children."""
     return Parent("toggle", props)
@@ -565,14 +793,18 @@ def hide_hud(player: Player, parts: Sequence[HudPart]) -> bool:
 
 
 def free_cursor(player: Player, free: bool) -> bool:
-    """free_cursor shows player's mouse cursor without Tab held while free is
-    true, so they can click the mod's panels, such as a pick screen; false
-    gives the mouse back to aiming. Each call with true shows the cursor
-    again, even when the player put it away with the game's own keys; a
-    screen that changes without a call leaves their choice be. The game does
-    not stop the player's shots, camera or movement while the cursor is up: a
-    screen that must not fire a weapon calls block_input for the buttons it
-    takes."""
+    """free_cursor shows player's mouse cursor while free is True, so they can
+    click the mod's panels, such as a pick screen, without holding Tab. Passing
+    False puts the cursor away and gives the mouse back to aiming. While the
+    cursor is up, a click on one of the mod's panels goes to that panel, and the
+    hero does not shoot. A click anywhere else fires the weapon, and the camera
+    and movement keep working. If the player should not shoot while the screen
+    is up, block the fire buttons with player.block_input, and release them when
+    the screen hides. Blocking cannot stop the camera turning or the hero
+    walking, because the game reads those from the mouse and movement axes, not
+    from the buttons. The player can also put the cursor away with the game's
+    own keys. It then stays away when the mod draws a new screen, until the next
+    call with True shows it again."""
     view = _view(player)
     view.cursor = free
     if free:
@@ -595,6 +827,80 @@ def ability_bar_presses(player: Player, on_press: AbilityBarHandler | None = Non
     ways. Clicks reach the mod only while its screen holds the player's HUD: a
     player who left, or whose session ended, sends none."""
     _view(player).bar = on_press
+    return _draw(player)
+
+
+# ActionHandler takes one phase of a game action player used.
+type ActionHandler = Callable[[Player, ActionPhase], object]
+
+
+def follow_action(
+    player: Player, action: GameAction, on_phase: ActionHandler | None = None
+) -> bool:
+    """follow_action calls on_phase with each phase of action, a game action
+    such as "scoreboard", each time player uses it, on whichever key they
+    bound it to: "pressed" once, then "released" or "cancelled" once. The
+    game still does what the action does. A press made while a stock overlay,
+    such as chat, the shop or the escape menu, has the player's input reports
+    nothing, and one held as such an overlay opens is cancelled. Without
+    on_phase the mod stops following. Actions reach the mod only while its
+    screen holds the player's HUD."""
+    actions = _view(player).actions
+    if on_phase is None:
+        actions.pop(action, None)
+    else:
+        actions[action] = on_phase
+    return _draw(player)
+
+
+# OverlayHandler takes the stock overlay that now holds player's input.
+type OverlayHandler = Callable[[Player, Overlay], object]
+
+
+def follow_overlay(player: Player, on_change: OverlayHandler | None = None) -> bool:
+    """follow_overlay calls on_change with the stock overlay, such as "chat",
+    "shop" or "escape_menu", that holds player's input: first the current
+    one, then each time a different one takes it, or "none" as the game gets
+    it back. When several are open it names the first of chat, the shop, the
+    build editor, the item draft, a popup and the escape menu. Without
+    on_change the mod stops following."""
+    _view(player).overlay = on_change
+    return _draw(player)
+
+
+@dataclass(frozen=True, slots=True)
+class Placement:
+    """Placement is where a player's screen places the interface, in layout
+    units from the screen's top left, where the screen is 1080 units tall:
+    the screen's size, the HUD's frame, which is the middle 16:9 of a wider
+    screen whose player keeps the HUD there, and the box of each element
+    whose measure names it."""
+
+    screen: Bounds
+    hud: Bounds
+    measured: Mapping[str, Bounds]
+
+
+# PlacementHandler takes where player's screen places the interface.
+type PlacementHandler = Callable[[Player, Placement], object]
+
+
+def follow_placement(player: Player, on_place: PlacementHandler | None = None) -> bool:
+    """follow_placement calls on_place with where player's screen places the
+    interface: the whole placement first, then again each time any part of
+    it moves, such as when the player changes resolution or an element's
+    layout settles. Elements that share a measure report one box. Without
+    on_place the mod stops following."""
+    _view(player).placement = on_place
+    return _draw(player)
+
+
+def in_hud_frame(player: Player, on: bool) -> bool:
+    """in_hud_frame draws player's interface inside the HUD's frame instead
+    of the whole screen. The frame is the screen itself, except on a screen
+    wider than 16:9 where the player keeps the HUD in its middle 16:9, so an
+    interface aligned to the frame's edges lines up with the game's HUD."""
+    _view(player).hud_frame = on
     return _draw(player)
 
 
@@ -673,9 +979,10 @@ _ABILITY_BAR_NODE = re.compile(r"ability:([0-3])")
 
 
 def cursor_free(player: Player) -> bool | None:
-    """cursor_free reports whether player's mouse cursor is up now, whether
-    the mod freed it with free_cursor or the player did with the game's own
-    keys. It is None while the player has no hero to read."""
+    """cursor_free reports whether player's mouse cursor is up now, whether the
+    mod freed it with free_cursor or the player freed it with the game's own
+    keys. It is None while the player does not have a hero, because the game
+    keeps the cursor's state on the hero."""
     pawn = player.pawn()
     if pawn is None:
         return None
@@ -736,7 +1043,7 @@ def hide(player: Player) -> bool:
     player."""
     _views.pop(player.slot, None)
     _screens.pop(player.slot, None)
-    return _send(player.slot, {"reset": True})
+    return _send(player, {"reset": True})
 
 
 def toast(player: Player, text: str, seconds: float = 4) -> bool:
@@ -762,8 +1069,76 @@ def ui_sound(player: Player, sound: str, seconds: float = 0) -> bool:
     return _draw(player)
 
 
-def _press(player: Player, node: str) -> None:
-    """_press runs the handler of the button the player pressed."""
+def play_timeline(
+    player: Player, id: str, steps: Sequence[TimelineStep], game_clock: bool = False
+) -> bool:
+    """play_timeline starts timeline id in player's interface, or starts it
+    again from its start, taking back the looks its last run gave. Its steps
+    run on the player's own time, or, with game_clock, hold while the game is
+    paused. A finished timeline keeps its last looks until it is played again
+    or cancelled. A renderer that reloads mid-run shows the run's last looks
+    and plays none of its sounds."""
+    global _next_run
+    view = _view(player)
+    view.timelines = {
+        **view.timelines,
+        id: {
+            "id": id,
+            "run": _next_run,
+            "clock": "game" if game_clock else "wall",
+            "steps": [
+                {
+                    "at": step["at"],
+                    "measure": step.get("measure", ""),
+                    "classes": _classes(step.get("class_")),
+                    "style": _style(step.get("style")),
+                    "sound": step.get("sound", ""),
+                    "seconds": step.get("seconds", 0),
+                }
+                for step in steps
+            ],
+        },
+    }
+    _next_run += 1
+    return _draw(player)
+
+
+def cancel_timeline(player: Player, id: str) -> bool:
+    """cancel_timeline stops timeline id in player's interface, taking back
+    its looks and playing none of its sounds still to come."""
+    view = _view(player)
+    if id not in view.timelines:
+        return True
+    view.timelines = {key: value for key, value in view.timelines.items() if key != id}
+    return _draw(player)
+
+
+def _act(player: Player, action: GameAction, phase: ActionPhase) -> None:
+    """_act runs the handler of the game action the player used."""
+    view = _views.get(player.slot)
+    handler = None if view is None else view.actions.get(action)
+    if handler is not None:
+        handler(player, phase)
+
+
+def _placed(event: UiPlacementEvent) -> None:
+    """_placed runs the handler of the mod that follows the player's placement."""
+    view = _views.get(event.player.slot)
+    if view is not None and view.placement is not None:
+        measured = {each.name: each.bounds for each in event.measured}
+        view.placement(event.player, Placement(event.screen, event.hud, measured))
+
+
+def _overlaid(player: Player, overlay: Overlay) -> None:
+    """_overlaid runs the handler of the mod that follows the player's overlays."""
+    view = _views.get(player.slot)
+    if view is not None and view.overlay is not None:
+        view.overlay(player, overlay)
+
+
+def _press(player: Player, node: str, action: str = "") -> None:
+    """_press runs the handler of the button the player pressed, or of the
+    layout binding whose panel the action names."""
     # A click on the game's ability bar names its slot, which no button's id
     # does.
     bar = _ABILITY_BAR_NODE.fullmatch(node)
@@ -773,16 +1148,22 @@ def _press(player: Player, node: str) -> None:
             view.bar(player, int(bar[1]))
         return
     screen = _screens.get(player.slot)
-    pressed = None if screen is None else screen.presses.get(node)
+    key = f"{node} {action}" if action else node
+    pressed = None if screen is None else screen.presses.get(key)
     if pressed is not None:
         pressed(player)
 
 
-def _change(player: Player, node: str, value: str | float | bool | int | Wheel | None) -> None:
+def _change(player: Player, node: str, value: str | float | bool | int | Wheel | RangeEvent | None) -> None:
     """_change runs the handler of the input the player changed, with its
     value as the host checked it."""
     screen = _screens.get(player.slot)
     if screen is None:
+        return
+    if isinstance(value, RangeEvent):
+        held = screen.holds.get(node)
+        if held is not None:
+            held(player, value)
         return
     if isinstance(value, Wheel):
         wheeled = screen.wheels.get(node)
@@ -831,11 +1212,27 @@ class _View:
     routes: dict[str, str] = field(default_factory=lambda: dict[str, str]())
     # cues are the last sounds played, which the renderer plays once each.
     cues: list[dict[str, Any]] = field(default_factory=lambda: list[dict[str, Any]]())
+    # timelines are the timelines the mod plays, by id.
+    timelines: dict[str, dict[str, Any]] = field(default_factory=lambda: dict[str, dict[str, Any]]())
     # bar takes clicks on the game's ability bar, while the mod asks for them.
     bar: AbilityBarHandler | None = None
+    # actions takes each phase of the game actions the mod follows.
+    actions: dict[GameAction, ActionHandler] = field(
+        default_factory=lambda: dict[GameAction, ActionHandler]()
+    )
+    # overlay takes each stock overlay change, while the mod follows them.
+    overlay: OverlayHandler | None = None
+    # placement takes each placement report, while the mod follows placement.
+    placement: PlacementHandler | None = None
+    # hud_frame is true while the interface is drawn in the HUD's frame.
+    hud_frame: bool = False
     # display is the abilities shown on Tab's rows and the ability bar.
     display: list[AbilityRow] = field(default_factory=lambda: list[AbilityRow]())
     notices: list[_Notice] = field(default_factory=lambda: list[_Notice]())
+    # windows holds the window the player's screen shows of each list, by
+    # the list's node id: the place of the first row, how many, and the key
+    # of the row with the focus.
+    windows: dict[str, tuple[int, int, str]] = field(default_factory=lambda: dict[str, tuple[int, int, str]]())
 
 
 # _views holds what the mod shows each player, by slot.
@@ -849,6 +1246,9 @@ _next_notice = 0
 
 # _next_cue numbers the next sound, so the renderer plays each once.
 _next_cue = 1
+
+# _next_run numbers the next timeline run, so each play is a new run.
+_next_run = 1
 
 # _MAX_CUES is how many sounds the root keeps, so a player whose screens come
 # slower than the mod plays sounds misses none of the last few.
@@ -888,17 +1288,35 @@ def _draw(player: Player) -> bool:
 
     # Send the change; a failed send means the player may have left, so send
     # the screen whole.
-    if change is not None and not _send(player.slot, change):
+    if change is not None and not _send(player, change):
         whole = render(None)
-        if not _send(player.slot, _diff(None, whole) or {}):
+        if not _send(player, _diff(None, whole) or {}):
             _screens.pop(player.slot, None)
             return False
         _screens[player.slot] = whole
+        _forget_windows(view, whole)
         return True
 
     # Keep the screen the player now holds.
     _screens[player.slot] = following
+    _forget_windows(view, following)
     return True
+
+
+def _forget_windows(view: _View, screen: _Screen) -> None:
+    """_forget_windows drops view's windows of lists screen does not hold."""
+    for id in [id for id in view.windows if id not in screen.lists]:
+        del view.windows[id]
+
+
+def _windowed(event: UiWindowEvent) -> None:
+    """_windowed draws the window of a list a player's screen asks for."""
+    slot = event.player.slot
+    view, screen = _views.get(slot), _screens.get(slot)
+    if view is None or screen is None or event.node not in screen.lists:
+        return
+    view.windows[event.node] = (event.first, min(event.count, _MAX_WINDOW), event.focus)
+    _draw(view.player)
 
 
 def _notices(stack: list[_Notice]) -> Element:
@@ -953,7 +1371,8 @@ class _Screen:
     # its parent's place, then "/" for the children, ",index" or ",=key" in a
     # list, and ">" for what a component returned.
     ids: dict[str, str] = field(default_factory=lambda: dict[str, str]())
-    # presses maps each button's id to its handler.
+    # presses maps each button's id, and each layout binding's layout id and
+    # panel, to its handler.
     presses: dict[str, Callable[[Player], object]] = field(
         default_factory=lambda: dict[str, Callable[[Player], object]]()
     )
@@ -961,10 +1380,16 @@ class _Screen:
     changes: dict[str, Callable[[Player, Any], object]] = field(
         default_factory=lambda: dict[str, Callable[[Player, Any], object]]()
     )
+    # holds maps each enabled range's id to its handler of a hold.
+    holds: dict[str, Callable[[Player, RangeEvent], object]] = field(
+        default_factory=lambda: dict[str, Callable[[Player, RangeEvent], object]]()
+    )
     # wheels holds only the enabled sliders that opted in to wheel events.
     wheels: dict[str, Callable[[Player, Wheel], object]] = field(
         default_factory=lambda: dict[str, Callable[[Player, Wheel], object]]()
     )
+    # lists holds the id of each list the screen holds.
+    lists: set[str] = field(default_factory=lambda: set[str]())
     # next numbers the next new node, so an id is never reused.
     next: int = 0
 
@@ -979,7 +1404,7 @@ def _render(previous: _Screen | None, root: Child, view: _View, display: list[di
     # The root is the full-screen panel the elements hang from, and it lists
     # the parts of the game's HUD to hide, whether the cursor is free, the
     # mod's sheets and its last sounds.
-    layout = _Layout(previous)
+    layout = _Layout(previous, view.windows)
     layout.add(
         {
             "id": "",
@@ -990,7 +1415,12 @@ def _render(previous: _Screen | None, root: Child, view: _View, display: list[di
             "free_cursor_asks": view.asks,
             "sheets": list(_sheets),
             "cues": list(view.cues),
+            "timelines": list(view.timelines.values()),
             "ability_bar_presses": view.bar is not None,
+            "game_actions": sorted(view.actions),
+            "follows_overlay": view.overlay is not None,
+            "follows_placement": view.placement is not None,
+            "frame": "hud" if view.hud_frame else "screen",
             "ability_display": display,
         }
     )
@@ -1004,12 +1434,14 @@ def _render(previous: _Screen | None, root: Child, view: _View, display: list[di
 class _Layout:
     """_Layout holds one screen while _place lays it out."""
 
-    __slots__ = ("screen", "_previous")
+    __slots__ = ("screen", "windows", "_previous")
 
-    def __init__(self, previous: _Screen | None) -> None:
-        """The layout continues previous's id counter and keeps its ids."""
+    def __init__(self, previous: _Screen | None, windows: Mapping[str, tuple[int, int, str]] | None = None) -> None:
+        """The layout continues previous's id counter and keeps its ids, and
+        fills each list with the player's window of it in windows."""
         self._previous = previous
         self.screen = _Screen(next=0 if previous is None else previous.next)
+        self.windows = windows or {}
 
     def add(self, node: dict[str, Any]) -> None:
         """add records a node with its encoding."""
@@ -1059,6 +1491,7 @@ def _place(layout: _Layout, child: Child, at: str) -> list[str]:
         "ability": _item_id(ability["name"]) if ability and ability["name"] else None,
         "ability_player": ability["player"].slot if ability and ability["name"] else None,
         "hover_sound": props.get("hover_sound"),
+        "measure": props.get("measure"),
         "enter": _style(props.get("enter")),
         "exit": _style(props.get("exit")),
         "cycle": _cycle(props.get("cycle")),
@@ -1074,7 +1507,7 @@ def _place(layout: _Layout, child: Child, at: str) -> list[str]:
         case "avatar":
             node["kind"] = "avatar"
             node["steam_id"] = props.get("steam_id")
-        case "entry" | "slider" | "toggle" | "dropdown":
+        case "entry" | "slider" | "range" | "toggle" | "dropdown":
             _input(layout, node, kind, props, children)
         case "image":
             node["kind"] = "image"
@@ -1094,11 +1527,29 @@ def _place(layout: _Layout, child: Child, at: str) -> list[str]:
             if on_press is not None and not props.get("disabled"):
                 layout.screen.presses[node["id"]] = on_press
             node["children"] = _place(layout, children, f"{at}/")
+        case "list":
+            node["kind"] = "list"
+            node["list"] = {
+                "row_height": props.get("row_height"),
+                "row": _template(props.get("row")),
+                "focus_style": _style(props.get("focus_style")),
+                "selected_style": _style(props.get("selected_style")),
+                **_fill_list(
+                    props.get("rows") or Rows(),
+                    layout.windows.get(node["id"], _DEFAULT_WINDOW),
+                    props.get("selected"),
+                ),
+            }
+            on_change = props.get("on_change")
+            if on_change is not None:
+                layout.screen.changes[node["id"]] = on_change
+            layout.screen.lists.add(node["id"])
         case "layout":
             node["kind"] = "layout"
             node["layout"] = props.get("src", "")
             data = props.get("data")
             node["data"] = "" if data is None else (_json(data) or "")
+            node["bindings"] = _bindings(layout, node["id"], props.get("bindings"))
         case _:
             node["kind"] = "panel"
             node["children"] = _place(layout, children, f"{at}/")
@@ -1106,11 +1557,52 @@ def _place(layout: _Layout, child: Child, at: str) -> list[str]:
     return [node["id"]]
 
 
+def _template(row: Child) -> list[dict[str, Any]]:
+    """_template lays row out as a list's row template: its own nodes, the
+    root named ""."""
+    own = _Layout(None)
+    top = _place(own, row, "")
+    if len(top) != 1:
+        return []
+    nodes = [node for node, _ in own.screen.nodes.values()]
+    for node in nodes:
+        if node["id"] == top[0]:
+            node["id"] = ""
+    return nodes
+
+
 def _classes(names: str | None) -> list[str] | None:
     """_classes splits an element's class_ into its names, or None for
     none."""
     found = [name for name in (names or "").split(" ") if name != ""]
     return found or None
+
+
+def _bindings(layout: _Layout, node: str, bindings: Mapping[str, Binding] | None) -> list[dict[str, Any]] | None:
+    """_bindings encodes a layout's bindings in panel order, and keeps each
+    binding's press handler under the layout's id and its panel."""
+    if not bindings:
+        return None
+    out: list[dict[str, Any]] = []
+    for panel in sorted(bindings):
+        binding = bindings[panel]
+        on_press = binding.get("on_press")
+        if on_press is not None:
+            layout.screen.presses[f"{node} {panel}"] = on_press
+        out.append(
+            {
+                "panel": panel,
+                "text": binding.get("text"),
+                "token": binding.get("token"),
+                "variables": _variables(binding.get("variables")),
+                "visible": binding.get("visible"),
+                "classes": _classes(binding.get("class_")),
+                "style": _style(binding.get("style")),
+                "image": binding.get("src"),
+                "press": on_press is not None,
+            }
+        )
+    return out
 
 
 def _input(layout: _Layout, node: dict[str, Any], kind: str, props: Mapping[str, Any], children: Child) -> None:
@@ -1122,7 +1614,7 @@ def _input(layout: _Layout, node: dict[str, Any], kind: str, props: Mapping[str,
     disabled = props.get("disabled")
     node["disabled"] = disabled
     on_change = props.get("on_change")
-    if on_change is not None and not disabled:
+    if on_change is not None and not disabled and kind != "range":
         layout.screen.changes[node["id"]] = on_change
 
     # Each control carries its value and its bounds.
@@ -1144,11 +1636,48 @@ def _input(layout: _Layout, node: dict[str, Any], kind: str, props: Mapping[str,
                 "step": props.get("step"),
                 "wheel": on_wheel is not None and not disabled,
             }
+        case "range":
+            on_hold = props.get("on_hold")
+            on_move = props.get("on_move")
+            if (on_change is not None or on_hold is not None or on_move is not None) and not disabled:
+                layout.screen.holds[node["id"]] = _hold(on_change, on_hold, on_move)
+            node["range"] = {
+                "handles": [
+                    {"name": handle["name"], "value": float(handle.get("value") or 0)}
+                    for handle in props.get("handles", ())
+                ],
+                "min": props.get("min"),
+                "max": props.get("max"),
+                "step": props.get("step"),
+            }
         case "toggle":
             node["text"] = _text(children)
             node["toggle"] = {"on": props.get("on")}
         case _:
             node["dropdown"] = {"options": list(props.get("options", ())), "selected": props.get("selected")}
+
+
+def _hold(
+    on_change: Callable[[Player, list[float]], object] | None,
+    on_hold: Callable[[Player, str, ActionPhase], object] | None,
+    on_move: Callable[[Player, list[float]], object] | None,
+) -> Callable[[Player, RangeEvent], object]:
+    """_hold passes a move's values to on_move, each other phase of a range's
+    hold to on_hold, and a release's values to on_change."""
+
+    def held(player: Player, event: RangeEvent) -> None:
+        if event.phase is None:
+            return
+        if event.phase == "moved":
+            if on_move is not None:
+                on_move(player, list(event.values))
+            return
+        if on_hold is not None:
+            on_hold(player, event.handle, event.phase)
+        if on_change is not None and event.phase == "released":
+            on_change(player, list(event.values))
+
+    return held
 
 
 def _variables(value: Mapping[str, str | float] | None) -> list[dict[str, str]] | None:
@@ -1177,9 +1706,9 @@ def _diff(previous: _Screen | None, following: _Screen) -> dict[str, Any] | None
     return {"reset": previous is None, "set": changed, "removed": removed}
 
 
-def _send(slot: int, change: dict[str, Any]) -> bool:
-    """_send asks the host to apply change to the player in slot."""
-    return _call("Ui", "UiRequest", {"player": slot, "change": change}) is not None
+def _send(player: Player, change: dict[str, Any]) -> bool:
+    """_send asks the host to apply change to player's interface."""
+    return _call("Ui", "UiRequest", {"player": player, "change": change}) is not None
 
 
 def _text(children: Child) -> str:
@@ -1419,7 +1948,7 @@ def _color(value: str | None) -> int | None:
     return int(digits + "ff" if len(digits) == 6 else digits, 16)
 
 
-_serve_ui(_UiHandlers(press=_press, change=_change, tick=_tick))
+_serve_ui(_UiHandlers(press=_press, change=_change, act=_act, overlay=_overlaid, placement=_placed, window=_windowed, tick=_tick))
 
 
 @on_player_return
@@ -1429,5 +1958,6 @@ def _returned(returned: PlayerReturnedEvent) -> None:
     slot = returned.connection.player.slot
     if slot in _views:
         _screens.pop(slot, None)
+        _views[slot].windows.clear()
         _draw(_views[slot].player)
 
